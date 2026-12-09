@@ -1,0 +1,40 @@
+/* デザイントークン（refs/session/List.dc.html の値に準拠） */
+:root {
+  /* surface */
+  --color-bg: #f6f7f9;
+  --color-surface: #ffffff;
+  --color-surface-sunken: #f1f3f6;
+  --color-surface-header: #fafbfc;
+
+  /* border */
+  --color-border: #e6e8ec;
+  --color-border-subtle: #eef0f3;
+
+  /* text */
+  --color-text: #16181d;
+  --color-text-secondary: #3a3f4b;
+  --color-text-muted: #5b6170;
+  --color-text-faint: #8c93a3;
+  --color-text-on-inverse-muted: #c9cdd6;
+
+  /* accent / status */
+  --color-accent: #2f5bd3;
+  --color-accent-hover: #1f3f99;
+  --color-warning: #8a4200;
+  --color-success-bg: #e5f4ec;
+  --color-success-fg: #1d6b42;
+  --color-info-bg: #eef2fd;
+  --color-info-fg: #2a47a8;
+
+  /* typography */
+  --font-sans: 'Inter', 'Noto Sans JP', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* radius */
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-pill: 999px;
+
+  --focus-ring: 0 0 0 3px rgb(47 91 211 / 0.35);
+}
