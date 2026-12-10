@@ -11,6 +11,8 @@ export const SESSION_FILTERS: ReadonlyArray<{ key: SessionFilterKey; label: stri
   { key: 'all', label: 'すべて' },
   { key: 'closed', label: '正常終了' },
   { key: 'idle_timeout', label: 'アイドル終了' },
+  { key: 'in_progress', label: '未終了' },
+  { key: 'unknown', label: '不明' },
   { key: 'unanswered', label: '回答不可あり' },
   { key: 'empty', label: '空セッション' },
 ];

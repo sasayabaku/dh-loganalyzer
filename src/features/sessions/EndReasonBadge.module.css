@@ -16,3 +16,16 @@
   background: var(--color-info-bg);
   color: var(--color-info-fg);
 }
+
+/* 未終了（session_end なし）: 注意喚起のため警告色の文字 */
+.in_progress {
+  background: var(--color-surface-sunken);
+  color: var(--color-warning);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
+
+/* 不明（未知の end_reason）: 控えめなグレー */
+.unknown {
+  background: var(--color-surface-sunken);
+  color: var(--color-text-muted);
+}

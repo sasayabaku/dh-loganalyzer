@@ -6,10 +6,21 @@ interface SessionToolbarProps {
   active: SessionFilterKey;
   counts: Record<SessionFilterKey, number>;
   onChange: (key: SessionFilterKey) => void;
-  detailHref: string;
+  /** 詳細パネルが開いているか */
+  detailOpen: boolean;
+  /** 詳細パネルの id（aria-controls 用） */
+  detailPanelId: string;
+  onToggleDetail: () => void;
 }
 
-export function SessionToolbar({ active, counts, onChange, detailHref }: SessionToolbarProps) {
+export function SessionToolbar({
+  active,
+  counts,
+  onChange,
+  detailOpen,
+  detailPanelId,
+  onToggleDetail,
+}: SessionToolbarProps) {
   return (
     <div className={styles.toolbar}>
       {SESSION_FILTERS.map(({ key, label }) => {
@@ -28,10 +39,16 @@ export function SessionToolbar({ active, counts, onChange, detailHref }: Session
         );
       })}
       <span className={styles.hint}>行をクリックで会話を表示</span>
-      <a href={detailHref} className={styles.detailLink}>
+      <button
+        type="button"
+        className={detailOpen ? `${styles.detailLink} ${styles.detailLinkActive}` : styles.detailLink}
+        aria-expanded={detailOpen}
+        aria-controls={detailPanelId}
+        onClick={onToggleDetail}
+      >
         <PanelIcon />
         詳細パネル
-      </a>
+      </button>
     </div>
   );
 }

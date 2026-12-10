@@ -1,6 +1,7 @@
 import type { LogSourceInfo, SessionSummary } from '../types/session';
 
-// JSONL ローダー実装までの仮データ（refs/session のモックアップと同じ内容）。
+// テスト・プレビュー用の固定データ（refs/session のモックアップと同じ内容）。画面では使わない。
+// sessionStats.test.ts の期待値がこの内容に依存しているため、値を変えるときはテストも合わせて直す。
 const base = { mode: 'デパート', model: 'gemini-3.8-live', unsafeCount: 0 } as const;
 
 export const mockSessions: SessionSummary[] = [

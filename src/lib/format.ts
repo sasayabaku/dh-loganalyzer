@@ -8,6 +8,14 @@ const clockFormatter = new Intl.DateTimeFormat('ja-JP', {
   hourCycle: 'h23',
 });
 
+const clockSecondsFormatter = new Intl.DateTimeFormat('ja-JP', {
+  timeZone: DISPLAY_TIME_ZONE,
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+});
+
 const datePartsFormatter = new Intl.DateTimeFormat('en-CA', {
   timeZone: DISPLAY_TIME_ZONE,
   year: 'numeric',
@@ -22,6 +30,11 @@ const pad2 = (n: number): string => String(n).padStart(2, '0');
 /** ISO 時刻 → "HH:MM"（JST） */
 export function formatClock(iso: string): string {
   return clockFormatter.format(new Date(iso));
+}
+
+/** ISO 時刻 → "HH:MM:SS"（JST） */
+export function formatClockSeconds(iso: string): string {
+  return clockSecondsFormatter.format(new Date(iso));
 }
 
 /** 秒数 → "4分12秒" / "22秒" */
@@ -53,4 +66,9 @@ export function formatDateLabel(key: string): string {
 export function formatPercent(numerator: number, denominator: number): string {
   if (denominator === 0) return '–';
   return `${Math.round((numerator / denominator) * 100)}%`;
+}
+
+/** ISO 時刻 → "12月9日（水） 10:59:26"（JST） */
+export function formatDateTime(iso: string): string {
+  return `${formatDateLabel(toDateKey(iso))} ${formatClockSeconds(iso)}`;
 }

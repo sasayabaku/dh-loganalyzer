@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { mockSessions } from '../data/mockSessions';
+import { mockSessions } from '../mocks/mockSessions';
 import { formatClock, formatDuration } from './format';
-import { computeKpis, groupByDay, matchesFilter } from './sessionStats';
+import type { SessionSummary } from '../types/session';
+import { SESSION_FILTERS, computeKpis, groupByDay, matchesFilter } from './sessionStats';
 
 describe('format', () => {
   it('UTC を JST の HH:MM に変換する', () => {
@@ -68,5 +69,31 @@ describe('filters / KPI', () => {
     const k = computeKpis([]);
     expect(k.avgTurns).toBe('–');
     expect(k.unansweredRate).toBe('–');
+  });
+});
+
+describe('filters: 未終了 / 不明', () => {
+  it('SESSION_FILTERS のキーと並びが固定されている（フィルタ定義の漏れ防止）', () => {
+    expect(SESSION_FILTERS.map((f) => f.key)).toEqual([
+      'all',
+      'closed',
+      'idle_timeout',
+      'in_progress',
+      'unknown',
+      'unanswered',
+      'empty',
+    ]);
+  });
+
+  it('in_progress / unknown はそれぞれ該当 1 件のみに一致する', () => {
+    const base = mockSessions[0]!;
+    const sessions: SessionSummary[] = [
+      { ...base, id: 'closed-1', endReason: 'closed' },
+      { ...base, id: 'idle-1', endReason: 'idle_timeout' },
+      { ...base, id: 'progress-1', endReason: 'in_progress' },
+      { ...base, id: 'unknown-1', endReason: 'unknown' },
+    ];
+    expect(sessions.filter((s) => matchesFilter(s, 'in_progress')).map((s) => s.id)).toEqual(['progress-1']);
+    expect(sessions.filter((s) => matchesFilter(s, 'unknown')).map((s) => s.id)).toEqual(['unknown-1']);
   });
 });

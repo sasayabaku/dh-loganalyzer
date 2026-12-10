@@ -62,7 +62,8 @@ export function Sidebar({ active, logSource }: SidebarProps) {
         <span className={styles.sourceCaption}>ログフォルダ</span>
         <span className={styles.sourcePath}>{logSource.pattern}</span>
         <span className={styles.sourceCaption}>
-          {logSource.fileCount}ファイル · 最終読込 {formatClock(logSource.loadedAt)}
+          {logSource.fileCount}ファイル
+          {logSource.loadedAt !== undefined && <> · 最終読込 {formatClock(logSource.loadedAt)}</>}
         </span>
       </div>
     </nav>
