@@ -1,0 +1,183 @@
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.titleBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.subtitle {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.subtitle code {
+  font-family: var(--font-mono);
+  font-size: inherit;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px; /* モック: content-box 40px + border */
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  min-width: 286px;
+}
+
+.search:focus-within {
+  border-color: var(--color-accent);
+  box-shadow: var(--focus-ring);
+}
+
+.search input {
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-size: 13px;
+  color: var(--color-text);
+  flex: 1;
+  min-width: 0;
+}
+
+.search input:focus-visible {
+  box-shadow: none;
+}
+
+.reload {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.reload:hover {
+  background: var(--color-bg);
+}
+
+.panel {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+/*
+ * 一覧と詳細パネルを横並びにする。
+ * パネルの列幅を 0 ⇄ 440px で transition させ、一覧が縮むのと同時にパネルが右からスライドインする。
+ * アニメーションの長さ（280ms）は SessionListPage.tsx の DETAIL_TRANSITION_MS と揃える。
+ */
+.bodyContainer {
+  container-type: inline-size;
+}
+
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 0px;
+  column-gap: 0;
+  row-gap: 20px;
+  transition:
+    grid-template-columns 280ms cubic-bezier(0.2, 0, 0, 1),
+    column-gap 280ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.bodyOpen {
+  grid-template-columns: minmax(0, 1fr) 440px;
+  column-gap: 20px;
+}
+
+.list {
+  min-width: 0;
+  align-self: start;
+}
+
+/* 列が狭い間ははみ出た部分を切り取る（clip は sticky を妨げない） */
+.detail {
+  min-width: 0;
+  display: flex;
+  justify-content: flex-end;
+  overflow-x: clip;
+}
+
+/* パネル本体は常に 440px。列の右端に寄せることで、列が広がるにつれ右から現れる */
+.detailInner {
+  flex: none;
+  width: 440px;
+  animation: detail-slide-in 280ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.detailClosing {
+  opacity: 0;
+  transform: translateX(24px);
+  transition:
+    opacity 280ms ease,
+    transform 280ms cubic-bezier(0.4, 0, 1, 1);
+}
+
+@keyframes detail-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+/* 一覧（最小 560px）とパネルが並ばない幅では、パネルを一覧の下に出す */
+@container (max-width: 1019px) {
+  .body,
+  .bodyOpen {
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 0;
+  }
+
+  .detail {
+    justify-content: stretch;
+  }
+
+  .detailInner {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .body,
+  .detailClosing {
+    transition: none;
+  }
+
+  .detailInner {
+    animation: none;
+  }
+}

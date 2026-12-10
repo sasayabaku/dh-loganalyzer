@@ -1,0 +1,145 @@
+.scroller {
+  overflow-x: auto;
+}
+
+.table {
+  min-width: 860px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) 90px 140px 64px 80px 64px 72px 20px;
+  gap: 12px;
+}
+
+.head {
+  padding: 10px 16px;
+  font-size: 12px;
+  color: var(--color-text-muted);
+  background: var(--color-surface-header);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.right {
+  text-align: right;
+}
+
+.groupHeader {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+
+.groupDate {
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+.groupCount {
+  margin-left: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  padding: 0 8px;
+}
+
+.row {
+  width: 100%;
+  align-items: center;
+  min-height: 49px; /* モック: content-box 48px + border 1px */
+  padding: 0 16px;
+  border: 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: var(--color-surface);
+  font-size: 13px;
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.row:hover {
+  color: var(--color-text);
+  background: var(--color-surface-header);
+}
+
+/* 詳細パネルに表示中の行 */
+.selected,
+.selected:hover {
+  background: var(--color-info-bg);
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+
+.selected .chevron {
+  color: var(--color-accent);
+}
+
+.id {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.secondary {
+  color: var(--color-text-secondary);
+}
+
+.model {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.turns,
+.strong {
+  font-weight: 600;
+}
+
+.warning {
+  color: var(--color-warning);
+}
+
+.faint {
+  color: var(--color-text-faint);
+}
+
+.chevron {
+  color: var(--color-text-faint);
+}
+
+.empty {
+  margin: 0;
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--color-text-muted);
+}
+
+/* 回答不可数に本文推定由来の turn を含むことを示す小ラベル */
+.estimated {
+  margin-left: 4px;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-muted);
+  font-size: 10.5px;
+  font-weight: 500;
+  vertical-align: 1px;
+}

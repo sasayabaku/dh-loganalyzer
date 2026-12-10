@@ -1,0 +1,7 @@
+refs/
+# 実行時に読むデータ（実ログ）。置き方の説明 README だけコミットする
+data/*
+!data/README.md
+node_modules/
+dist/
+*.log
