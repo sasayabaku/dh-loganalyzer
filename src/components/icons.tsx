@@ -80,3 +80,19 @@ export const ChevronDownIcon = createIcon(<path d="M6 9l6 6 6-6" />, 2.4);
 export const ChevronRightIcon = createIcon(<path d="M9 6l6 6-6 6" />, 2);
 
 export const CloseIcon = createIcon(<path d="M18 6L6 18M6 6l12 12" />, 2);
+
+export const AlertIcon = createIcon(
+  <>
+    <path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
+    <path d="M12 9v4M12 17h.01" />
+  </>,
+  1.8,
+);
+
+export const DownloadIcon = createIcon(
+  <>
+    <path d="M12 3v12M7 10l5 5 5-5" />
+    <path d="M4 19h16" />
+  </>,
+  2,
+);

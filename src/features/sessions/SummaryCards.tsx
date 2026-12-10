@@ -1,22 +1,6 @@
+import { SummaryCard } from '../../components/SummaryCard';
 import type { SessionKpis } from '../../lib/sessionStats';
 import styles from './SummaryCards.module.css';
-
-interface CardProps {
-  label: string;
-  value: string | number;
-  note: string;
-  tone?: 'default' | 'warning';
-}
-
-function SummaryCard({ label, value, note, tone = 'default' }: CardProps) {
-  return (
-    <div className={styles.card}>
-      <span className={styles.label}>{label}</span>
-      <span className={tone === 'warning' ? `${styles.value} ${styles.warning}` : styles.value}>{value}</span>
-      <span className={styles.note}>{note}</span>
-    </div>
-  );
-}
 
 export function SummaryCards({ kpis }: { kpis: SessionKpis }) {
   return (

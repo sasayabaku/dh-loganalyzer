@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useState } from 'react';
-import { ReloadIcon, SearchIcon } from '../../components/icons';
+import { ReloadIcon } from '../../components/icons';
+import { HeaderButton, PageHeader, SearchField } from '../../components/PageHeader';
 import {
   SESSION_FILTERS,
   computeKpis,
@@ -114,31 +115,26 @@ export function SessionListPage({ sessions, issues = NO_ISSUES, onReload, now }:
 
   return (
     <>
-      <header className={styles.header}>
-        <div className={styles.titleBlock}>
-          <h1 className={styles.title}>セッション / Q&amp;A</h1>
-          <p className={styles.subtitle}>
+      <PageHeader
+        title="セッション / Q&A"
+        subtitle={
+          <>
             1ファイル = 1セッション。<code>session</code> → <code>turn</code> × N → <code>session_end</code>{' '}
             を会話として表示
-          </p>
-        </div>
-        <div className={styles.actions}>
-          <label className={styles.search}>
-            <SearchIcon />
-            <span className="visually-hidden">質問・回答を検索</span>
-            <input
-              type="search"
-              placeholder="質問・回答のテキストで検索"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </label>
-          <button type="button" className={styles.reload} onClick={onReload}>
-            <ReloadIcon />
-            再読込
-          </button>
-        </div>
-      </header>
+          </>
+        }
+      >
+        <SearchField
+          label="質問・回答を検索"
+          placeholder="質問・回答のテキストで検索"
+          value={query}
+          onChange={setQuery}
+        />
+        <HeaderButton onClick={onReload}>
+          <ReloadIcon />
+          再読込
+        </HeaderButton>
+      </PageHeader>
 
       <IssueBar issues={issues} />
 

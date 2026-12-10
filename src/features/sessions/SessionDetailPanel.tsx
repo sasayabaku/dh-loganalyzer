@@ -104,6 +104,11 @@ function TurnItem({ turn: t }: { turn: Turn }) {
             {t.unansweredSource === 'inferred' ? '回答不可（推定）' : '回答不可'}
           </span>
         )}
+        {t.claude === false && (
+          <span className={`${styles.tag} ${styles.tagWarning}`} title="ログの claude 属性が false（エラー扱い）">
+            claude: false
+          </span>
+        )}
         {t.unsafe && <span className={`${styles.tag} ${styles.tagWarning}`}>unsafe</span>}
       </div>
       <Message role="質問" text={t.userText} />

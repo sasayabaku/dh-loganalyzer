@@ -41,7 +41,7 @@ function isValidSession(o: JsonObject): boolean {
   );
 }
 
-// 回答不可フラグ（任意・型未確定）はここでは検証しない。検証は unanswered.ts の readUnansweredFlag が行う。
+// 回答不可フラグ・claude 属性（任意）はここでは検証しない。検証は unanswered.ts / claudeFlag.ts が行う。
 function isValidTurn(o: JsonObject): boolean {
   return (
     isString(o.doc_path) &&

@@ -1,7 +1,11 @@
+import { useMemo, useSyncExternalStore } from 'react';
 import { AppShell } from './components/AppShell';
+import { ErrorsContent } from './features/errors/ErrorsContent';
+import { isErrorTurn } from './lib/errorAnalysis';
 import { SessionsContent } from './features/sessions/SessionsContent';
 import { useSessions, type SessionsState } from './features/sessions/useSessions';
 import type { LogSource } from './lib/logs/logSource';
+import { routeFromHash, type Route } from './lib/route';
 import type { LogSourceInfo } from './types/session';
 
 /** 本番ビルド用: ログの読込元が未設定（空状態を表示する。モックへはフォールバックしない） */
@@ -42,11 +46,32 @@ function sourceInfo(state: SessionsState): LogSourceInfo {
   }
 }
 
+function subscribeHash(onChange: () => void): () => void {
+  window.addEventListener('hashchange', onChange);
+  return () => window.removeEventListener('hashchange', onChange);
+}
+
+/** URL ハッシュ（#/errors など）から表示する画面を決める */
+function useRoute(): Route {
+  return useSyncExternalStore(subscribeHash, () => routeFromHash(window.location.hash));
+}
+
 export function App() {
   const state = useSessions(logSource);
+  const route = useRoute();
+
+  // サイドバーの「エラー解析」に出すエラー Q&A の総数
+  const errorTotal = useMemo(
+    () =>
+      state.status === 'ready'
+        ? state.sessions.reduce((a, s) => a + s.turns.filter(isErrorTurn).length, 0)
+        : 0,
+    [state],
+  );
+
   return (
-    <AppShell activeNav="sessions" logSource={sourceInfo(state)}>
-      <SessionsContent state={state} />
+    <AppShell activeNav={route} logSource={sourceInfo(state)} navBadges={{ errors: errorTotal }}>
+      {route === 'errors' ? <ErrorsContent state={state} /> : <SessionsContent state={state} />}
     </AppShell>
   );
 }

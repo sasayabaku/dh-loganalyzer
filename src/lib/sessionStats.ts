@@ -44,13 +44,17 @@ export function matchesQuery(s: SessionSummary, query: string): boolean {
 // 日付グループ
 // ---------------------------------------------------------------------------
 
-export interface SessionGroup {
+export interface DayGroup<T> {
   /** JST の日付キー "YYYY-MM-DD" */
   key: string;
   /** 今日 / 昨日 / 今週 / それ以前 */
   label: string;
   /** 12月9日（水） */
   dateLabel: string;
+  items: T[];
+}
+
+export interface SessionGroup extends Omit<DayGroup<SessionSummary>, 'items'> {
   sessions: SessionSummary[];
 }
 
@@ -67,15 +71,18 @@ function relativeLabel(dateKey: string, todayKey: string): string {
   return 'それ以前';
 }
 
-/** JST の日付ごとにまとめ、新しい日付・新しいセッションの順に並べる */
-export function groupByDay(sessions: SessionSummary[], now: Date): SessionGroup[] {
+/**
+ * getIso が返す時刻の JST 日付ごとにまとめ、新しい日付・新しい時刻の順に並べる。
+ * 同時刻の要素は入力順を保つ（安定ソート）。
+ */
+export function groupItemsByDay<T>(items: readonly T[], getIso: (item: T) => string, now: Date): DayGroup<T>[] {
   const todayKey = toDateKey(now);
-  const byKey = new Map<string, SessionSummary[]>();
-  for (const s of sessions) {
-    const key = toDateKey(s.startedAt);
+  const byKey = new Map<string, T[]>();
+  for (const item of items) {
+    const key = toDateKey(getIso(item));
     const list = byKey.get(key);
-    if (list) list.push(s);
-    else byKey.set(key, [s]);
+    if (list) list.push(item);
+    else byKey.set(key, [item]);
   }
   return [...byKey.entries()]
     .sort(([a], [b]) => (a < b ? 1 : a > b ? -1 : 0))
@@ -83,8 +90,13 @@ export function groupByDay(sessions: SessionSummary[], now: Date): SessionGroup[
       key,
       label: relativeLabel(key, todayKey),
       dateLabel: formatDateLabel(key),
-      sessions: [...list].sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt)),
+      items: [...list].sort((a, b) => Date.parse(getIso(b)) - Date.parse(getIso(a))),
     }));
+}
+
+/** セッションを開始時刻の JST 日付ごとにまとめ、新しい日付・新しいセッションの順に並べる */
+export function groupByDay(sessions: SessionSummary[], now: Date): SessionGroup[] {
+  return groupItemsByDay(sessions, (s) => s.startedAt, now).map(({ items, ...g }) => ({ ...g, sessions: items }));
 }
 
 // ---------------------------------------------------------------------------

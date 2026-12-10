@@ -22,9 +22,11 @@ npm test           # ユニットテスト（vitest）
 
 ### 構成
 
-- `src/features/sessions/` — セッション / Q&A 一覧画面
-- `src/components/` — アプリ共通レイアウト（サイドバー・アイコン）
-- `src/lib/` — 表示整形・フィルタ・日付グループ・KPI 集計
+- `src/features/sessions/` — セッション / Q&A 一覧画面（`#/sessions`。未知のハッシュもここ）
+- `src/features/errors/` — エラー解析画面（`#/errors`）。回答不可と判定された turn だけを一覧・分類・CSV 出力する
+- `src/components/` — アプリ共通レイアウト（サイドバー・アイコン）と画面間で共有する部品（見出し・KPI カード・絞り込みチップ・日付グループ見出し・読込状態の出し分け）
+- `src/lib/` — 表示整形・フィルタ・日付グループ・KPI 集計・画面ルーティング（`route.ts`）
+- `src/lib/errorAnalysis.ts` — 回答不可 Q&A の抽出・分類パターン・CSV。回答不可かどうかは `unanswered.ts` の判定に従い、ここでは再判定しない
 - `src/lib/logs/` — JSONL ログの読込元（`LogSource`）・パース・正規化・回答不可判定（`unanswered.ts`）
 - `src/lib/logs/__fixtures__/` — テスト用の合成 JSONL（実データの文面は転記しない）
 - `src/mocks/mockSessions.ts` — テスト・プレビュー用の固定データ（`sessionStats.test.ts` が依存。画面では使わない）

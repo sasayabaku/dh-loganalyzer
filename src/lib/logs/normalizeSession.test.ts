@@ -139,6 +139,15 @@ describe('normalizeSession: fixture', () => {
     expect(JSON.stringify(issues)).not.toMatch(/yes|"value"/);
   });
 
+  it('claude-flag.jsonl: boolean だけを採用し、null は未指定、不正な型は警告して無視する（回答不可には影響しない）', () => {
+    const { session, issues } = normalizeFixture('claude-flag');
+    expect(session?.turns.map((t) => t.claude)).toEqual([false, true, undefined, undefined, undefined]);
+    expect(session?.turns.map((t) => 'claude' in t)).toEqual([true, true, false, false, false]);
+    expect(session).toMatchObject({ unansweredCount: 0 });
+    expect(issues).toEqual([{ file: 'claude-flag.jsonl', turnIndex: 5, severity: 'warn', code: 'invalid_claude_flag' }]);
+    expect(JSON.stringify(issues)).not.toContain('"false"');
+  });
+
   it('session_end なし: in_progress、継続時間は最終 turn − started_at（四捨五入）', () => {
     const { session, issues } = normalizeFixture('no-session-end');
     expect(session).toMatchObject({ turnCount: 2, durationSec: 46, endReason: 'in_progress' });

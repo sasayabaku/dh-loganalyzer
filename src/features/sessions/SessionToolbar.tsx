@@ -1,3 +1,4 @@
+import { FilterChip } from '../../components/FilterChip';
 import { PanelIcon } from '../../components/icons';
 import { SESSION_FILTERS, type SessionFilterKey } from '../../lib/sessionStats';
 import styles from './SessionToolbar.module.css';
@@ -23,21 +24,9 @@ export function SessionToolbar({
 }: SessionToolbarProps) {
   return (
     <div className={styles.toolbar}>
-      {SESSION_FILTERS.map(({ key, label }) => {
-        const pressed = key === active;
-        return (
-          <button
-            key={key}
-            type="button"
-            aria-pressed={pressed}
-            className={pressed ? `${styles.chip} ${styles.chipActive}` : styles.chip}
-            onClick={() => onChange(key)}
-          >
-            {label}
-            <span className={styles.chipCount}>{counts[key]}</span>
-          </button>
-        );
-      })}
+      {SESSION_FILTERS.map(({ key, label }) => (
+        <FilterChip key={key} label={label} count={counts[key]} pressed={key === active} onClick={() => onChange(key)} />
+      ))}
       <span className={styles.hint}>行をクリックで会話を表示</span>
       <button
         type="button"
