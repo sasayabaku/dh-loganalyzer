@@ -139,6 +139,29 @@ describe('normalizeSession: fixture', () => {
     expect(JSON.stringify(issues)).not.toMatch(/yes|"value"/);
   });
 
+  it('claude-flag.jsonl: boolean だけを採用し、null は未指定、不正な型は警告して無視する（回答不可には影響しない）', () => {
+    const { session, issues } = normalizeFixture('claude-flag');
+    expect(session?.turns.map((t) => t.claude)).toEqual([false, true, undefined, undefined, undefined]);
+    expect(session?.turns.map((t) => 'claude' in t)).toEqual([true, true, false, false, false]);
+    expect(session).toMatchObject({ unansweredCount: 0 });
+    expect(issues).toEqual([{ file: 'claude-flag.jsonl', turnIndex: 5, severity: 'warn', code: 'invalid_claude_flag' }]);
+    expect(JSON.stringify(issues)).not.toContain('"false"');
+  });
+
+  it('expected-answer.jsonl: 文字列だけを expectedAnswer にし、null は未指定、不正な型は警告して無視する', () => {
+    const { session, issues } = normalizeFixture('expected-answer');
+    expect(session?.turns.map((t) => t.expectedAnswer)).toEqual([undefined, '既存の期待', undefined, undefined]);
+    expect(session?.turns.map((t) => 'expectedAnswer' in t)).toEqual([false, true, false, false]);
+    // ボットの回答（answer）は期待する回答と別に保持される
+    expect(session?.turns[1]?.answer).toBe('回答2');
+    // 保存 API のテストにも使うため session_id は実形式（ファイル名と違うので session_id_mismatch が出る）
+    expect(issues).toEqual([
+      { file: 'expected-answer.jsonl', severity: 'warn', code: 'session_id_mismatch' },
+      { file: 'expected-answer.jsonl', turnIndex: 4, severity: 'warn', code: 'invalid_expected_answer' },
+    ]);
+    expect(JSON.stringify(issues)).not.toContain('123');
+  });
+
   it('session_end なし: in_progress、継続時間は最終 turn − started_at（四捨五入）', () => {
     const { session, issues } = normalizeFixture('no-session-end');
     expect(session).toMatchObject({ turnCount: 2, durationSec: 46, endReason: 'in_progress' });

@@ -21,6 +21,12 @@
   --color-accent: #2f5bd3;
   --color-accent-hover: #1f3f99;
   --color-warning: #8a4200;
+  --color-warning-bg: #fff1dc;
+  --color-warning-surface: #fffbf4;
+  --color-warning-border: #f3d9b5;
+  --color-warning-bar: #d9822b;
+  --color-highlight-bg: #ffe2b8;
+  --color-highlight-fg: #5c2c00;
   --color-success-bg: #e5f4ec;
   --color-success-fg: #1d6b42;
   --color-info-bg: #eef2fd;

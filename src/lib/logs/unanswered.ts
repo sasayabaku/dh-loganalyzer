@@ -1,26 +1,23 @@
 // 回答不可フラグのキー名・型の解釈・本文推定規則の唯一の置き場所。
 // フラグ名・型が確定したら、このファイルの UNANSWERED_FLAG_FIELD と readUnansweredFlag だけを直す。
 import type { UnansweredSource } from '../../types/session';
+import { readBooleanField, type FlagRead } from './booleanFlag';
 import type { RawTurn } from './rawTypes';
 
 /** ログ側の回答不可フラグのキー名（仮名。確定したらここだけ変更する） */
 export const UNANSWERED_FLAG_FIELD = 'unanswered';
 
-export type FlagRead =
-  | { kind: 'absent' } // キー欠落 / undefined / null
-  | { kind: 'value'; value: boolean } // boolean（現時点で唯一の有効な型）
-  | { kind: 'invalid' }; // 上記以外の型（string / number / object / array 等）
+export type { FlagRead } from './booleanFlag';
 
 /** 生 turn からフラグを読む。型の解釈（将来 enum 等になった場合の変更点）はこの関数だけに置く */
 export function readUnansweredFlag(rawTurn: object): FlagRead {
-  const value: unknown = (rawTurn as Record<string, unknown>)[UNANSWERED_FLAG_FIELD];
-  // null は「ログ側が未判定で出力した」可能性があるため欠落と同じ扱い（issue なし）
-  if (value === undefined || value === null) return { kind: 'absent' };
-  if (typeof value === 'boolean') return { kind: 'value', value };
-  return { kind: 'invalid' };
+  return readBooleanField(rawTurn, UNANSWERED_FLAG_FIELD);
 }
 
-const UNANSWERED_PATTERN = /いたしかね|かねます|ございません/;
+/** 本文推定に使う語句（いずれかを含めば回答不可と推定）。画面の「判定ルール」にもこの値を表示する */
+export const UNANSWERED_PATTERN_WORDS: readonly string[] = ['いたしかね', 'かねます', 'ございません'];
+
+const UNANSWERED_PATTERN = new RegExp(UNANSWERED_PATTERN_WORDS.join('|'));
 
 /**
  * 本文パターンによる推定。フラグが無い turn のフォールバック。

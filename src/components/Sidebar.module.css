@@ -72,6 +72,17 @@
   box-shadow: inset 0 0 0 1px var(--color-border);
 }
 
+.badge {
+  margin-left: auto;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+  font-variant-numeric: tabular-nums;
+}
+
 .divider {
   height: 1px;
   background: var(--color-border);

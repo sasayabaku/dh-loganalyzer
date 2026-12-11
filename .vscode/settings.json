@@ -1,3 +1,4 @@
 {
-    "workbench.colorTheme": "Orange Shade Dark Theme"
+    "workbench.colorTheme": "Orange Shade Dark Theme",
+    "search.useIgnoreFiles": false
 }

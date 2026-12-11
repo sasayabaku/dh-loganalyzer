@@ -1,4 +1,5 @@
-import { ChevronDownIcon, ChevronRightIcon } from '../../components/icons';
+import { DayGroupHeader } from '../../components/DayGroupHeader';
+import { ChevronRightIcon } from '../../components/icons';
 import { formatClock, formatDuration } from '../../lib/format';
 import type { SessionGroup } from '../../lib/sessionStats';
 import type { SessionSummary } from '../../types/session';
@@ -39,18 +40,14 @@ export function SessionTable({ groups, collapsed, onToggleGroup, selectedId, onS
           const bodyId = `session-group-${g.key}`;
           return (
             <div key={g.key}>
-              <button
-                type="button"
-                className={styles.groupHeader}
-                aria-expanded={open}
-                aria-controls={bodyId}
-                onClick={() => onToggleGroup(g.key)}
-              >
-                {open ? <ChevronDownIcon size={14} /> : <ChevronRightIcon size={14} strokeWidth={2.4} />}
-                <span>{g.label}</span>
-                <span className={styles.groupDate}>{g.dateLabel}</span>
-                <span className={styles.groupCount}>{g.sessions.length}</span>
-              </button>
+              <DayGroupHeader
+                label={g.label}
+                dateLabel={g.dateLabel}
+                count={g.sessions.length}
+                open={open}
+                controls={bodyId}
+                onToggle={() => onToggleGroup(g.key)}
+              />
               {open && (
                 <div id={bodyId}>
                   {g.sessions.map((s) => (

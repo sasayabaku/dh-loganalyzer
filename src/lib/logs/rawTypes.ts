@@ -1,6 +1,8 @@
 // ログ（JSONL）のスキーマそのもの。フィールド名は snake_case のまま。
 // 回答不可フラグ（仮名）は意図的にここへ宣言しない。キー名・型が未確定のため、
 // 読み取りは unanswered.ts の readUnansweredFlag だけが行う（型は unknown 扱い）。
+// turn の任意属性 claude（claudeFlag.ts）・expected_answer（expectedAnswer.ts）もここには宣言しない。
+// どんな型の値が入っていてもパースは通し、各ファイルが unknown として型を検証して読む。
 
 export interface RawSession {
   record_type: 'session';

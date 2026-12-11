@@ -1,10 +1,10 @@
 import type { ComponentType } from 'react';
 import { formatClock } from '../lib/format';
 import type { LogSourceInfo } from '../types/session';
-import { ChartIcon, ChatIcon, DashboardIcon, SlidersIcon } from './icons';
+import { AlertIcon, ChartIcon, ChatIcon, DashboardIcon, SlidersIcon } from './icons';
 import styles from './Sidebar.module.css';
 
-export type NavKey = 'dashboard' | 'sessions' | 'stats' | 'settings';
+export type NavKey = 'dashboard' | 'sessions' | 'errors' | 'settings';
 
 interface NavItem {
   key: NavKey;
@@ -16,7 +16,7 @@ interface NavItem {
 const PRIMARY_NAV: NavItem[] = [
   { key: 'dashboard', label: 'ダッシュボード', href: '#/dashboard', Icon: DashboardIcon },
   { key: 'sessions', label: 'セッション / Q&A', href: '#/sessions', Icon: ChatIcon },
-  { key: 'stats', label: '統計', href: '#/stats', Icon: ChartIcon },
+  { key: 'errors', label: 'エラー解析', href: '#/errors', Icon: AlertIcon },
 ];
 
 const SECONDARY_NAV: NavItem[] = [{ key: 'settings', label: '設定', href: '#/settings', Icon: SlidersIcon }];
@@ -24,11 +24,14 @@ const SECONDARY_NAV: NavItem[] = [{ key: 'settings', label: '設定', href: '#/s
 interface SidebarProps {
   active: NavKey;
   logSource: LogSourceInfo;
+  /** 項目の右端に出す件数バッジ（0・未指定なら出さない） */
+  badges?: Partial<Record<NavKey, number>>;
 }
 
-export function Sidebar({ active, logSource }: SidebarProps) {
+export function Sidebar({ active, logSource, badges }: SidebarProps) {
   const renderItem = ({ key, label, href, Icon }: NavItem) => {
     const current = key === active;
+    const badge = badges?.[key] ?? 0;
     return (
       <a
         key={key}
@@ -38,6 +41,12 @@ export function Sidebar({ active, logSource }: SidebarProps) {
       >
         <Icon size={18} />
         {label}
+        {badge > 0 && (
+          <span className={styles.badge}>
+            {badge}
+            <span className="visually-hidden"> 件</span>
+          </span>
+        )}
       </a>
     );
   };

@@ -1,7 +1,13 @@
+import { useMemo, useSyncExternalStore } from 'react';
 import { AppShell } from './components/AppShell';
+import { ErrorsContent } from './features/errors/ErrorsContent';
+import { postExpectedAnswer, type SaveExpectedAnswer } from './features/errors/expectedAnswerApi';
+import { useExpectedAnswers } from './features/errors/useExpectedAnswers';
+import { isErrorTurn } from './lib/errorAnalysis';
 import { SessionsContent } from './features/sessions/SessionsContent';
 import { useSessions, type SessionsState } from './features/sessions/useSessions';
 import type { LogSource } from './lib/logs/logSource';
+import { routeFromHash, type Route } from './lib/route';
 import type { LogSourceInfo } from './types/session';
 
 /** 本番ビルド用: ログの読込元が未設定（空状態を表示する。モックへはフォールバックしない） */
@@ -28,6 +34,14 @@ function selectLogSource(): LogSource {
 // useSessions は参照が変わると再読込するため、モジュールスコープで 1 度だけ作る
 const logSource = selectLogSource();
 
+/**
+ * 期待する回答の保存先。書き込み API は開発サーバのプラグイン（src/devServer/expectedAnswerPlugin.ts）にしか無いため、
+ * 本番ビルドでは未指定にして入力欄を出さない。
+ */
+const saveExpectedAnswer: SaveExpectedAnswer | undefined = import.meta.env.DEV
+  ? (target, value) => postExpectedAnswer(target, value)
+  : undefined;
+
 const LOADING_SOURCE_INFO: LogSourceInfo = { pattern: '読み込み中…', fileCount: 0 };
 const ERROR_SOURCE_INFO: LogSourceInfo = { pattern: '(読み込み失敗)', fileCount: 0 };
 
@@ -42,11 +56,37 @@ function sourceInfo(state: SessionsState): LogSourceInfo {
   }
 }
 
+function subscribeHash(onChange: () => void): () => void {
+  window.addEventListener('hashchange', onChange);
+  return () => window.removeEventListener('hashchange', onChange);
+}
+
+/** URL ハッシュ（#/errors など）から表示する画面を決める */
+function useRoute(): Route {
+  return useSyncExternalStore(subscribeHash, () => routeFromHash(window.location.hash));
+}
+
 export function App() {
-  const state = useSessions(logSource);
+  const loaded = useSessions(logSource);
+  const { state, save } = useExpectedAnswers(loaded, saveExpectedAnswer);
+  const route = useRoute();
+
+  // サイドバーの「エラー解析」に出すエラー Q&A の総数
+  const errorTotal = useMemo(
+    () =>
+      state.status === 'ready'
+        ? state.sessions.reduce((a, s) => a + s.turns.filter(isErrorTurn).length, 0)
+        : 0,
+    [state],
+  );
+
   return (
-    <AppShell activeNav="sessions" logSource={sourceInfo(state)}>
-      <SessionsContent state={state} />
+    <AppShell activeNav={route} logSource={sourceInfo(state)} navBadges={{ errors: errorTotal }}>
+      {route === 'errors' ? (
+        <ErrorsContent state={state} onSaveExpectedAnswer={save} />
+      ) : (
+        <SessionsContent state={state} />
+      )}
     </AppShell>
   );
 }
