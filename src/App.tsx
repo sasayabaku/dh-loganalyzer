@@ -1,6 +1,8 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { AppShell } from './components/AppShell';
 import { ErrorsContent } from './features/errors/ErrorsContent';
+import { postExpectedAnswer, type SaveExpectedAnswer } from './features/errors/expectedAnswerApi';
+import { useExpectedAnswers } from './features/errors/useExpectedAnswers';
 import { isErrorTurn } from './lib/errorAnalysis';
 import { SessionsContent } from './features/sessions/SessionsContent';
 import { useSessions, type SessionsState } from './features/sessions/useSessions';
@@ -32,6 +34,14 @@ function selectLogSource(): LogSource {
 // useSessions は参照が変わると再読込するため、モジュールスコープで 1 度だけ作る
 const logSource = selectLogSource();
 
+/**
+ * 期待する回答の保存先。書き込み API は開発サーバのプラグイン（src/devServer/expectedAnswerPlugin.ts）にしか無いため、
+ * 本番ビルドでは未指定にして入力欄を出さない。
+ */
+const saveExpectedAnswer: SaveExpectedAnswer | undefined = import.meta.env.DEV
+  ? (target, value) => postExpectedAnswer(target, value)
+  : undefined;
+
 const LOADING_SOURCE_INFO: LogSourceInfo = { pattern: '読み込み中…', fileCount: 0 };
 const ERROR_SOURCE_INFO: LogSourceInfo = { pattern: '(読み込み失敗)', fileCount: 0 };
 
@@ -57,7 +67,8 @@ function useRoute(): Route {
 }
 
 export function App() {
-  const state = useSessions(logSource);
+  const loaded = useSessions(logSource);
+  const { state, save } = useExpectedAnswers(loaded, saveExpectedAnswer);
   const route = useRoute();
 
   // サイドバーの「エラー解析」に出すエラー Q&A の総数
@@ -71,7 +82,11 @@ export function App() {
 
   return (
     <AppShell activeNav={route} logSource={sourceInfo(state)} navBadges={{ errors: errorTotal }}>
-      {route === 'errors' ? <ErrorsContent state={state} /> : <SessionsContent state={state} />}
+      {route === 'errors' ? (
+        <ErrorsContent state={state} onSaveExpectedAnswer={save} />
+      ) : (
+        <SessionsContent state={state} />
+      )}
     </AppShell>
   );
 }

@@ -4,6 +4,7 @@
 // 「判定パターン」は、エラーの Q&A を回答文の言い回しと claude 属性で分類するためのもの。
 import type { Session, Turn, UnansweredSource } from '../types/session';
 import { formatClockSeconds, formatPercent, toDateKey } from './format';
+import { turnKey } from './logs/expectedAnswer';
 
 // ---------------------------------------------------------------------------
 // 分類パターン
@@ -62,7 +63,7 @@ export function isErrorTurn(t: Turn): boolean {
 
 /** エラーと判定された 1 Q&A */
 export interface ErrorQa {
-  /** 一意キー `${sessionId}#${index}` */
+  /** 一意キー `${sessionId}#${index}`（lib/logs/expectedAnswer.ts の turnKey） */
   key: string;
   sessionId: string;
   /** turn_index */
@@ -81,6 +82,8 @@ export interface ErrorQa {
   estimated: boolean;
   /** 該当する分類パターン（1 件以上） */
   patterns: ErrorPatternKey[];
+  /** ログの expected_answer（本来返すべき回答）。未入力なら未指定 */
+  expectedAnswer?: string;
 }
 
 /** 全セッションからエラーの turn だけを取り出す。新しい順（同時刻はセッションID・turn_index の降順） */
@@ -91,7 +94,7 @@ export function collectErrors(sessions: readonly Session[]): ErrorQa[] {
       if (!isErrorTurn(t)) continue;
       const claudeFalse = t.claude === false;
       out.push({
-        key: `${s.id}#${t.index}`,
+        key: turnKey(s.id, t.index),
         sessionId: s.id,
         index: t.index,
         createdAt: t.createdAt,
@@ -102,6 +105,7 @@ export function collectErrors(sessions: readonly Session[]): ErrorQa[] {
         claudeFalse,
         estimated: t.unanswered && t.unansweredSource === 'inferred' && !claudeFalse,
         patterns: classifyQa(t.answer, claudeFalse),
+        ...(t.expectedAnswer !== undefined && { expectedAnswer: t.expectedAnswer }),
       });
     }
   }

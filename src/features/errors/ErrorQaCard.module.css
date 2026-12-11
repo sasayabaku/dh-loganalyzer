@@ -90,6 +90,10 @@
   color: var(--color-success-fg);
 }
 
+.eLabel {
+  color: var(--color-info-fg);
+}
+
 .question {
   color: var(--color-text);
   font-weight: 500;
@@ -97,6 +101,10 @@
 
 .answer {
   color: var(--color-text-secondary);
+}
+
+.expected {
+  color: var(--color-text);
 }
 
 .empty {

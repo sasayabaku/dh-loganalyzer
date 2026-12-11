@@ -1,12 +1,23 @@
 import { formatClockSeconds } from '../../lib/format';
 import { PATTERN_LABELS, highlightSegments, type ErrorQa } from '../../lib/errorAnalysis';
+import type { SaveExpectedAnswer } from './expectedAnswerApi';
+import { ExpectedAnswerForm } from './ExpectedAnswerForm';
 import styles from './ErrorQaCard.module.css';
 
 /** 一覧ではセッションIDの末尾 8 文字だけを出す（全体は title で見られる） */
 const SHORT_ID_LENGTH = 8;
 
+interface ErrorQaCardProps {
+  qa: ErrorQa;
+  /**
+   * 期待する回答の保存。指定したときだけ入力欄を出す（開発サーバでのみ保存できるため、App.tsx が DEV のときだけ渡す）。
+   * 未指定のときは、保存済みの値があれば読み取り専用で表示する。
+   */
+  onSaveExpectedAnswer?: SaveExpectedAnswer;
+}
+
 /** エラーの Q&A 1 件 */
-export function ErrorQaCard({ qa }: { qa: ErrorQa }) {
+export function ErrorQaCard({ qa, onSaveExpectedAnswer }: ErrorQaCardProps) {
   return (
     <article className={styles.card} aria-label={`${qa.sessionId} のターン ${qa.index}`}>
       <div className={styles.meta}>
@@ -51,7 +62,16 @@ export function ErrorQaCard({ qa }: { qa: ErrorQa }) {
             )
           )}
         </dd>
+        {onSaveExpectedAnswer === undefined && qa.expectedAnswer !== undefined && (
+          <>
+            <dt className={styles.eLabel}>期待</dt>
+            <dd className={styles.expected}>
+              <Text text={qa.expectedAnswer} />
+            </dd>
+          </>
+        )}
       </dl>
+      {onSaveExpectedAnswer !== undefined && <ExpectedAnswerForm qa={qa} onSave={onSaveExpectedAnswer} />}
     </article>
   );
 }

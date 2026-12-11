@@ -47,6 +47,8 @@ export interface Turn {
   unansweredSource: UnansweredSource;
   /** ログの claude 属性。false はエラー扱い（エラー解析の対象）。欠落・null・不正な型は未指定 */
   claude?: boolean;
+  /** ログの expected_answer 属性（エラー解析画面で書き足す、本来返すべき回答）。欠落・null・不正な型は未指定 */
+  expectedAnswer?: string;
 }
 
 /** 詳細表示用のセッション。一覧用 SessionSummary に turn 本文を加えたもの */
@@ -73,7 +75,8 @@ export type IssueCode =
   | 'session_id_mismatch'
   | 'unsupported_schema_version'
   | 'invalid_unanswered_flag'
-  | 'invalid_claude_flag';
+  | 'invalid_claude_flag'
+  | 'invalid_expected_answer';
 
 /**
  * 読み込み時の問題。本文（user_text / answer）やフラグの値は持たせない

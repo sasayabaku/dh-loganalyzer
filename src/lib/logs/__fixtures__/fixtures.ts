@@ -12,6 +12,7 @@ export type FixtureName =
   | 'flag-mixed'
   | 'flag-invalid'
   | 'claude-flag'
+  | 'expected-answer'
   | 'idle-timeout-7turns'
   | 'closed-1turn';
 

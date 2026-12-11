@@ -21,6 +21,7 @@ import {
 import { toDateKey } from '../../lib/format';
 import { groupItemsByDay } from '../../lib/sessionStats';
 import type { Session } from '../../types/session';
+import type { SaveExpectedAnswer } from './expectedAnswerApi';
 import { PatternPanel } from './PatternPanel';
 import { ErrorQaCard } from './ErrorQaCard';
 import styles from './ErrorAnalysisPage.module.css';
@@ -29,6 +30,8 @@ interface ErrorAnalysisPageProps {
   sessions: Session[];
   /** 日付グループの基準時刻（テスト・プレビュー用に差し替え可能） */
   now?: Date;
+  /** 期待する回答の保存（開発サーバのときだけ。未指定なら入力欄を出さない） */
+  onSaveExpectedAnswer?: SaveExpectedAnswer;
 }
 
 /** 常に表示するパターン（語句パターン + claude: false）。「その他」は該当があるときだけ足す */
@@ -43,7 +46,7 @@ function rateNote(k: ErrorKpis): string {
 }
 
 /** エラー解析: 全セッションの turn から、回答不可または claude: false の Q&A だけを一覧する */
-export function ErrorAnalysisPage({ sessions, now }: ErrorAnalysisPageProps) {
+export function ErrorAnalysisPage({ sessions, now, onSaveExpectedAnswer }: ErrorAnalysisPageProps) {
   const [filter, setFilter] = useState<ErrorFilterKey>('all');
   const [query, setQuery] = useState('');
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
@@ -161,7 +164,7 @@ export function ErrorAnalysisPage({ sessions, now }: ErrorAnalysisPageProps) {
                 {open && (
                   <div id={bodyId} className={styles.groupBody}>
                     {g.items.map((qa) => (
-                      <ErrorQaCard key={qa.key} qa={qa} />
+                      <ErrorQaCard key={qa.key} qa={qa} onSaveExpectedAnswer={onSaveExpectedAnswer} />
                     ))}
                   </div>
                 )}

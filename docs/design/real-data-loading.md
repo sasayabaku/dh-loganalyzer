@@ -3,14 +3,15 @@
 - 対象: セッション / Q&A 一覧画面（`src/features/sessions/`）に実データ（JSONL）を表示する。読み込み元は `data/sessions/*.jsonl`（D7。当初は `refs/rowdata_sample/*.jsonl`）
 - スコープ: **データの格納方法**（2 節・3 節）と **UI への反映方法**（4 節）。Tauri 化は範囲外で、差し替え点だけ確保する（2.5）
 - ステータス: **Step 1〜7 と Step 9（詳細パネル）は実装済み**。Step 8（全文検索）は未実装。レビュー済み（実コード・実データと突き合わせ）。決定事項は 6 節（D1〜D6）
-- 調査日: 2026-12-09（4.6・Step 9・D5〜D7 は 2026-12-10 に追記）/ 対象ブランチ: `base/app-template`
+- 調査日: 2026-12-09（4.6・Step 9・D5〜D7 は 2026-12-10、0 節の tsconfig は 2026-12-11 に追記）/ 対象ブランチ: `base/app-template`
 
 ## 0. 現状確認（調査結果）
 
 | 項目 | 現状 |
 |---|---|
 | 構成 | Vite 8 + React 19 + TypeScript 7 + vitest 5（`package.json` で確認）。**Tauri は未導入**。`vite.config.ts` に「Tauri 連携を見据え port 1420 固定」のコメントのみ。実行環境は Windows（検証コマンドは PowerShell 前提） |
-| npm scripts | `dev`=`vite` / `build`=`tsc --noEmit && vite build` / `preview` / `typecheck`=`tsc --noEmit` / `test`=`vitest run`。`npm test -- <名前>` でファイル名フィルタ（複数可）。**vitest 専用の設定ファイルは無く、`vite.config.ts` に `test` キーも無い**（= 既定の node 環境、`globals` 無効）。`tsconfig.json` は `strict` + `noUncheckedIndexedAccess` + `noUnusedLocals`、`types: ["vite/client"]`、`include: ["src", "vite.config.ts"]`（`.test.tsx` も型検査対象） |
+| npm scripts | `dev`=`vite` / `build`=`tsc -b && vite build` / `preview` / `typecheck`=`tsc -b` / `test`=`vitest run`。`npm test -- <名前>` でファイル名フィルタ（複数可）。**vitest 専用の設定ファイルは無く、`vite.config.ts` に `test` キーも無い**（= 既定の node 環境、`globals` 無効） |
+| tsconfig | 2026-12-11 に 3 ファイル構成へ変更（調査時点は `tsconfig.json` 1 本で `tsc --noEmit`、`types: ["vite/client"]`、`include: ["src", "vite.config.ts"]`）。<br>・`tsconfig.json`: 入口。`files: []` で下の 2 つを参照するだけ<br>・`tsconfig.app.json`: ブラウザ側。`include: ["src"]` から `src/devServer` を除外。`types: ["vite/client"]`、`lib` に DOM あり<br>・`tsconfig.node.json`: dev サーバ側。`include: ["vite.config.ts", "src/devServer"]`。`types: ["node", "vite/client"]`、`lib` に DOM なし<br>共通: `strict` + `noUncheckedIndexedAccess` + `noUnusedLocals`、`allowImportingTsExtensions`（`.test.tsx` も型検査対象）。<br>分けた理由: dev サーバ専用の書き込み API（`src/devServer/expectedAnswerPlugin.ts`）のため `@types/node` を入れた。TypeScript はプログラム全体で 1 つのグローバルスコープを持つので、1 プロジェクトのままだとブラウザ側からも `process` などが見えてしまう。<br>`vite.config.ts` から読まれるファイルの相対 import だけ `.ts` 付きにしている。Vite の native config loader の警告を避けるためで、ユーザー確認済み |
 | データ | `src/data/mockSessions.ts`（D7 で `src/mocks/` へ移動）の `mockSessions: SessionSummary[]`（9 件）と `mockLogSource: LogSourceInfo`（**値であり関数/インターフェースではない**）を `App.tsx` が直接 `SessionListPage` / `AppShell` に渡している |
 | ルーティング | ハッシュリンク（`#/sessions/...`）のみ。ルータ未導入。詳細画面は未実装（調査時点。その後、詳細はルータを使わずパネルで実装した。4.6） |
 | 実データの置き場所 | `refs/rowdata_sample/`（調査時点。D7 で読み込み元を `data/sessions/` に変更）。**`.gitignore` に `refs/` が含まれ Git 管理外**。CI や他の clone からは見えないため、テストの fixture として直接参照できない（2.2） |
