@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Session, Turn } from '../../types/session';
 import type { SessionsState } from '../sessions/useSessions';
 import { ErrorsContent } from './ErrorsContent';
+import { ExpectedAnswerSaveError, type SaveResolved } from './expectedAnswerApi';
+import { useResolvedFlags } from './useResolvedFlags';
 
 afterEach(cleanup);
 
@@ -178,5 +180,86 @@ describe('ErrorsContent', () => {
 
     fireEvent.click(chip('claude: false'));
     expect(questions()).toEqual(['CLAUDE-FALSE']);
+  });
+});
+
+describe('ErrorsContent: 解決済み', () => {
+  // TODAY-FLAG（turn 3）だけ解決済み
+  const WITH_RESOLVED: Session[] = SESSIONS.map((s, i) =>
+    i === 0 ? { ...s, turns: s.turns.map((t) => (t.index === 3 ? { ...t, resolved: true } : t)) } : s,
+  );
+  const card = (question: string) =>
+    within(list())
+      .getAllByRole('article')
+      .find((a) => within(a).getAllByRole('definition')[0]!.textContent === question)!;
+
+  it('解決状況のチップで絞り込み、もう一方の絞り込み後の件数を出す。保存できないときはラベルだけ出す', () => {
+    render(<ErrorsContent state={ready(WITH_RESOLVED)} now={NOW} />);
+    const status = within(list()).getByRole('group', { name: '解決状況' });
+    expect(within(status).getAllByRole('button').map((b) => b.textContent)).toEqual(['全件3', '未解決2', '解決済み1']);
+    expect(within(card('TODAY-FLAG')).getByText('解決済み')).toBeTruthy();
+    expect(within(list()).queryByRole('checkbox')).toBeNull();
+
+    fireEvent.click(chip('未解決'));
+    expect(questions()).toEqual(['TODAY-STAFF', 'YDAY-NONE']);
+    expect(chip('すべて').textContent).toBe('すべて2');
+
+    fireEvent.click(chip('解決済み'));
+    expect(questions()).toEqual(['TODAY-FLAG']);
+
+    // パターンで絞ると、解決状況の件数もそのパターン内の件数になる
+    fireEvent.click(chip('全件'));
+    fireEvent.click(chip('係員へ誘導'));
+    expect(within(status).getAllByRole('button').map((b) => b.textContent)).toEqual(['全件1', '未解決1', '解決済み0']);
+  });
+
+  function deferredSave() {
+    const pending: Array<{ resolve: () => void; reject: (e: unknown) => void }> = [];
+    const save = vi.fn<SaveResolved>(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          pending.push({ resolve, reject });
+        }),
+    );
+    return { save, pending };
+  }
+
+  function Harness({ save }: { save: SaveResolved }) {
+    const { state, save: saveAndApply } = useResolvedFlags(ready(WITH_RESOLVED), save);
+    return <ErrorsContent state={state} now={NOW} onSaveResolved={saveAndApply} />;
+  }
+
+  it('チェックすると保存し、成功してから表示と件数が変わる。外すと false で保存する', async () => {
+    const { save, pending } = deferredSave();
+    render(<Harness save={save} />);
+    const box = () => within(card('TODAY-STAFF')).getByRole('checkbox', { name: '解決済み' }) as HTMLInputElement;
+    expect(box().checked).toBe(false);
+    expect((within(card('TODAY-FLAG')).getByRole('checkbox') as HTMLInputElement).checked).toBe(true);
+
+    fireEvent.click(box());
+    expect(save).toHaveBeenCalledWith({ sessionId: '20261209T010000Z-aaaaaaaa', turnIndex: 1 }, true);
+    expect(box().disabled).toBe(true);
+    expect(box().checked).toBe(false);
+    await act(async () => pending[0]!.resolve());
+    expect(box().checked).toBe(true);
+    expect(box().disabled).toBe(false);
+    expect(chip('解決済み').textContent).toBe('解決済み2');
+
+    fireEvent.click(box());
+    expect(save).toHaveBeenLastCalledWith({ sessionId: '20261209T010000Z-aaaaaaaa', turnIndex: 1 }, false);
+    await act(async () => pending[1]!.resolve());
+    expect(box().checked).toBe(false);
+  });
+
+  it('保存に失敗したらチェックを戻し、理由を出す', async () => {
+    const { save, pending } = deferredSave();
+    render(<Harness save={save} />);
+    const box = () => within(card('YDAY-NONE')).getByRole('checkbox', { name: '解決済み' }) as HTMLInputElement;
+    fireEvent.click(box());
+    await act(async () => pending[0]!.reject(new ExpectedAnswerSaveError('file_changed')));
+    expect(box().checked).toBe(false);
+    expect(within(card('YDAY-NONE')).getByRole('alert').textContent).toBe(
+      '保存中にログファイルが更新されました。もう一度保存してください',
+    );
   });
 });

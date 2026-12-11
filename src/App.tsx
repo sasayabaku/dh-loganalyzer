@@ -1,8 +1,14 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { AppShell } from './components/AppShell';
 import { ErrorsContent } from './features/errors/ErrorsContent';
-import { postExpectedAnswer, type SaveExpectedAnswer } from './features/errors/expectedAnswerApi';
+import {
+  postExpectedAnswer,
+  postResolved,
+  type SaveExpectedAnswer,
+  type SaveResolved,
+} from './features/errors/expectedAnswerApi';
 import { useExpectedAnswers } from './features/errors/useExpectedAnswers';
+import { useResolvedFlags } from './features/errors/useResolvedFlags';
 import { isErrorTurn } from './lib/errorAnalysis';
 import { SessionsContent } from './features/sessions/SessionsContent';
 import { useSessions, type SessionsState } from './features/sessions/useSessions';
@@ -42,6 +48,11 @@ const saveExpectedAnswer: SaveExpectedAnswer | undefined = import.meta.env.DEV
   ? (target, value) => postExpectedAnswer(target, value)
   : undefined;
 
+/** 解決済みのチェックの保存先。期待する回答と同じく開発サーバでだけ使える */
+const saveResolved: SaveResolved | undefined = import.meta.env.DEV
+  ? (target, resolved) => postResolved(target, resolved)
+  : undefined;
+
 const LOADING_SOURCE_INFO: LogSourceInfo = { pattern: '読み込み中…', fileCount: 0 };
 const ERROR_SOURCE_INFO: LogSourceInfo = { pattern: '(読み込み失敗)', fileCount: 0 };
 
@@ -68,7 +79,8 @@ function useRoute(): Route {
 
 export function App() {
   const loaded = useSessions(logSource);
-  const { state, save } = useExpectedAnswers(loaded, saveExpectedAnswer);
+  const withAnswers = useExpectedAnswers(loaded, saveExpectedAnswer);
+  const { state, save: saveResolvedAndApply } = useResolvedFlags(withAnswers.state, saveResolved);
   const route = useRoute();
 
   // サイドバーの「エラー解析」に出すエラー Q&A の総数
@@ -83,7 +95,11 @@ export function App() {
   return (
     <AppShell activeNav={route} logSource={sourceInfo(state)} navBadges={{ errors: errorTotal }}>
       {route === 'errors' ? (
-        <ErrorsContent state={state} onSaveExpectedAnswer={save} />
+        <ErrorsContent
+          state={state}
+          onSaveExpectedAnswer={withAnswers.save}
+          onSaveResolved={saveResolvedAndApply}
+        />
       ) : (
         <SessionsContent state={state} />
       )}

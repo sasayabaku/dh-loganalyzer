@@ -9,6 +9,12 @@
   background: var(--color-warning-surface);
 }
 
+/* 解決済みの Q&A は警告色をやめ、落ち着いた見た目にする */
+.resolved {
+  border-color: var(--color-border);
+  background: var(--color-surface);
+}
+
 .meta {
   display: flex;
   flex-wrap: wrap;
@@ -49,6 +55,15 @@
   border-radius: var(--radius-pill);
   background: var(--color-warning-bg);
   color: var(--color-warning);
+}
+
+.resolvedLabel {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-success-bg);
+  color: var(--color-success-fg);
 }
 
 /* 本文パターンからの推定であることを示す控えめなラベル */

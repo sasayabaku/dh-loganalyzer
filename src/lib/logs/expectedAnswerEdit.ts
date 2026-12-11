@@ -1,7 +1,7 @@
-// JSONL テキストの 1 turn 行に expected_answer を書き込む純関数（開発サーバの保存 API から呼ぶ）。
+// JSONL テキストの 1 turn 行の属性（expected_answer・resolved など）を書き換える純関数（開発サーバの保存 API から呼ぶ）。
 // 行を JSON.parse → JSON.stringify で書き直すと、0.0 が 0 になる・エスケープが変わる等の差分が出るため、
-// 元の文字列は対象行の「expected_answer の値」または「閉じ括弧の直前」だけを差し替え、ほかは 1 文字も変えない。
-import { EXPECTED_ANSWER_FIELD, type ExpectedAnswerAction } from './expectedAnswer.ts';
+// 元の文字列は対象行の「その属性の値」「閉じ括弧の直前」または「その属性のメンバー」だけを差し替え、ほかは 1 文字も変えない。
+import { EXPECTED_ANSWER_FIELD, type ExpectedAnswerAction, type TurnEditAction } from './expectedAnswer.ts';
 
 export type EditErrorCode =
   /** record_type: "turn" かつ turn_index が一致する行が無い */
@@ -10,14 +10,17 @@ export type EditErrorCode =
   | 'turn_ambiguous'
   /** 該当行の session_id が指定と違う（ファイル名と中身の不一致） */
   | 'session_id_mismatch'
-  /** 該当行のトップレベルに expected_answer が複数ある */
+  /** 該当行のトップレベルに対象の属性が複数ある */
   | 'duplicate_key'
   /** 書き換え後の行の検証に失敗した（書き込まない） */
   | 'verification_failed';
 
-export type EditResult =
-  | { ok: true; text: string; action: ExpectedAnswerAction; line: number }
+export type EditResult<A extends TurnEditAction = TurnEditAction> =
+  | { ok: true; text: string; action: A; line: number }
   | { ok: false; error: EditErrorCode };
+
+/** 書き込める値。undefined はキーの削除 */
+export type TurnFieldValue = string | boolean | undefined;
 
 export interface EditTarget {
   sessionId: string;
@@ -67,6 +70,8 @@ function parseLine(line: string): unknown {
 
 interface Member {
   key: string;
+  /** キーの開始位置（"） */
+  keyStart: number;
   /** 値の範囲 [valueStart, valueEnd) */
   valueStart: number;
   valueEnd: number;
@@ -133,6 +138,7 @@ function scanTopLevel(s: string): ObjectLayout | null {
   if (s[i] === '}') return { members, close: i };
   for (;;) {
     if (s[i] !== '"') return null;
+    const keyStart = i;
     const keyEnd = skipString(s, i);
     const key: unknown = JSON.parse(s.slice(i, keyEnd));
     if (typeof key !== 'string') return null;
@@ -140,7 +146,7 @@ function scanTopLevel(s: string): ObjectLayout | null {
     if (s[i] !== ':') return null;
     const valueStart = skipWhitespace(s, i + 1);
     const valueEnd = skipValue(s, valueStart);
-    members.push({ key, valueStart, valueEnd });
+    members.push({ key, keyStart, valueStart, valueEnd });
     i = skipWhitespace(s, valueEnd);
     if (s[i] === ',') {
       i = skipWhitespace(s, i + 1);
@@ -166,13 +172,26 @@ function jsonEqual(a: unknown, b: unknown): boolean {
   return false;
 }
 
-/** 書き換え後の行が JSON として読め、expected_answer 以外のフィールドが元と同値で、値が指定どおりか */
-function verifyEditedLine(before: JsonObject, editedLine: string, value: string): boolean {
+/** 書き換え後の行が JSON として読め、対象以外のフィールドが元と同値で、値が指定どおり（削除ならキーが無い）か */
+function verifyEditedLine(before: JsonObject, editedLine: string, field: string, value: TurnFieldValue): boolean {
   const after = parseLine(editedLine);
-  if (!isObject(after) || after[EXPECTED_ANSWER_FIELD] !== value) return false;
-  const omit = (o: JsonObject): JsonObject =>
-    Object.fromEntries(Object.entries(o).filter(([k]) => k !== EXPECTED_ANSWER_FIELD));
+  if (!isObject(after)) return false;
+  if (value === undefined ? Object.hasOwn(after, field) : after[field] !== value) return false;
+  const omit = (o: JsonObject): JsonObject => Object.fromEntries(Object.entries(o).filter(([k]) => k !== field));
   return jsonEqual(omit(before), omit(after));
+}
+
+/**
+ * line から members[index] のメンバー（キー・値と、区切りのカンマ 1 つ）を取り除く。
+ * 前にメンバーがあれば「前の値の直後〜この値の直後」、先頭なら「このキー〜次のキーの直前」、唯一なら「キー〜値」を消す。
+ */
+function removeMember(line: string, members: readonly Member[], index: number): string {
+  const m = members[index]!;
+  const prev = members[index - 1];
+  if (prev !== undefined) return line.slice(0, prev.valueEnd) + line.slice(m.valueEnd);
+  const next = members[index + 1];
+  if (next !== undefined) return line.slice(0, m.keyStart) + line.slice(next.keyStart);
+  return line.slice(0, m.keyStart) + line.slice(m.valueEnd);
 }
 
 // ---------------------------------------------------------------------------
@@ -180,14 +199,20 @@ function verifyEditedLine(before: JsonObject, editedLine: string, value: string)
 // ---------------------------------------------------------------------------
 
 /**
- * JSONL テキストの、record_type: "turn" かつ turn_index が一致する行に expected_answer を書き込む。
- * - キーが無ければ、トップレベルの閉じ括弧の直前に `,"expected_answer":<JSON 文字列>` を挿入する
+ * JSONL テキストの、record_type: "turn" かつ turn_index が一致する行のトップレベルの属性 field を書き換える。
+ * - value が undefined ならキーを削除する（元から無ければ unchanged）
+ * - キーが無ければ、トップレベルの閉じ括弧の直前に `,"<field>":<JSON 値>` を挿入する
  * - キーがあれば、トップレベルの値だけを置換する（文字列の中やネストしたオブジェクトの同名キーは触らない）
  * - 対象行以外・改行コード（LF / CRLF）・末尾改行・BOM はそのまま
  * - 対象が無い / 複数ある、session_id が違う、書き換え後の行の検証に失敗した場合はエラー（text を返さない）
- * 値の検証（空・長さ）は呼び出し側（parseExpectedAnswerRequest）で済ませておくこと。
+ * 値の検証は呼び出し側（parseExpectedAnswerRequest・parseResolvedRequest）で済ませておくこと。
  */
-export function setExpectedAnswerInJsonl(text: string, target: EditTarget, value: string): EditResult {
+export function setTurnFieldInJsonl(
+  text: string,
+  target: EditTarget,
+  field: string,
+  value: TurnFieldValue,
+): EditResult {
   const candidates: Array<{ span: LineSpan; lineNo: number; record: JsonObject }> = [];
   splitLines(text).forEach((span, i) => {
     const record = parseLine(text.slice(span.start, span.end));
@@ -205,23 +230,25 @@ export function setExpectedAnswerInJsonl(text: string, target: EditTarget, value
   const layout = scanTopLevel(line);
   if (layout === null) return { ok: false, error: 'verification_failed' };
 
-  const existing = layout.members.filter((m) => m.key === EXPECTED_ANSWER_FIELD);
+  const existing = layout.members.filter((m) => m.key === field);
   if (existing.length > 1) return { ok: false, error: 'duplicate_key' };
 
-  const encoded = JSON.stringify(value);
   const current = existing[0];
   let edited: string;
-  let action: ExpectedAnswerAction;
-  if (current !== undefined) {
-    edited = line.slice(0, current.valueStart) + encoded + line.slice(current.valueEnd);
+  let action: TurnEditAction;
+  if (value === undefined) {
+    edited = current === undefined ? line : removeMember(line, layout.members, layout.members.indexOf(current));
+    action = current === undefined ? 'unchanged' : 'removed';
+  } else if (current !== undefined) {
+    edited = line.slice(0, current.valueStart) + JSON.stringify(value) + line.slice(current.valueEnd);
     action = edited === line ? 'unchanged' : 'replaced';
   } else {
     const separator = layout.members.length > 0 ? ',' : '';
-    edited = `${line.slice(0, layout.close)}${separator}${JSON.stringify(EXPECTED_ANSWER_FIELD)}:${encoded}${line.slice(layout.close)}`;
+    edited = `${line.slice(0, layout.close)}${separator}${JSON.stringify(field)}:${JSON.stringify(value)}${line.slice(layout.close)}`;
     action = 'added';
   }
 
-  if (!verifyEditedLine(found.record, edited, value)) return { ok: false, error: 'verification_failed' };
+  if (!verifyEditedLine(found.record, edited, field, value)) return { ok: false, error: 'verification_failed' };
 
   return {
     ok: true,
@@ -229,4 +256,20 @@ export function setExpectedAnswerInJsonl(text: string, target: EditTarget, value
     action,
     line: found.lineNo,
   };
+}
+
+/**
+ * 該当 turn 行に expected_answer を書き込む（setTurnFieldInJsonl の expected_answer 版）。
+ * 値の検証（空・長さ）は呼び出し側（parseExpectedAnswerRequest）で済ませておくこと。
+ */
+export function setExpectedAnswerInJsonl(
+  text: string,
+  target: EditTarget,
+  value: string,
+): EditResult<ExpectedAnswerAction> {
+  const result = setTurnFieldInJsonl(text, target, EXPECTED_ANSWER_FIELD, value);
+  if (!result.ok) return result;
+  // 値を指定した書き込みは removed にならない
+  if (result.action === 'removed') return { ok: false, error: 'verification_failed' };
+  return { ...result, action: result.action };
 }

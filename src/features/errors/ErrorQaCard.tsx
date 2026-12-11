@@ -1,7 +1,8 @@
 import { formatClockSeconds } from '../../lib/format';
 import { PATTERN_LABELS, highlightSegments, type ErrorQa } from '../../lib/errorAnalysis';
-import type { SaveExpectedAnswer } from './expectedAnswerApi';
+import type { SaveExpectedAnswer, SaveResolved } from './expectedAnswerApi';
 import { ExpectedAnswerForm } from './ExpectedAnswerForm';
+import { ResolvedToggle } from './ResolvedToggle';
 import styles from './ErrorQaCard.module.css';
 
 /** 一覧ではセッションIDの末尾 8 文字だけを出す（全体は title で見られる） */
@@ -14,12 +15,20 @@ interface ErrorQaCardProps {
    * 未指定のときは、保存済みの値があれば読み取り専用で表示する。
    */
   onSaveExpectedAnswer?: SaveExpectedAnswer;
+  /**
+   * 解決済みのチェックの保存。指定したときだけチェックボックスを出す（App.tsx が DEV のときだけ渡す）。
+   * 未指定のときは、解決済みならラベルだけを出す。
+   */
+  onSaveResolved?: SaveResolved;
 }
 
 /** エラーの Q&A 1 件 */
-export function ErrorQaCard({ qa, onSaveExpectedAnswer }: ErrorQaCardProps) {
+export function ErrorQaCard({ qa, onSaveExpectedAnswer, onSaveResolved }: ErrorQaCardProps) {
   return (
-    <article className={styles.card} aria-label={`${qa.sessionId} のターン ${qa.index}`}>
+    <article
+      className={qa.resolved ? `${styles.card} ${styles.resolved}` : styles.card}
+      aria-label={`${qa.sessionId} のターン ${qa.index}`}
+    >
       <div className={styles.meta}>
         <span className={styles.sessionId} title={qa.sessionId}>
           {qa.sessionId.slice(-SHORT_ID_LENGTH)}
@@ -40,6 +49,11 @@ export function ErrorQaCard({ qa, onSaveExpectedAnswer }: ErrorQaCardProps) {
             </span>
           ))}
         </span>
+        {onSaveResolved !== undefined ? (
+          <ResolvedToggle qa={qa} onSave={onSaveResolved} />
+        ) : (
+          qa.resolved && <span className={styles.resolvedLabel}>解決済み</span>
+        )}
       </div>
       <dl className={styles.qa}>
         <dt className={styles.qLabel}>Q</dt>

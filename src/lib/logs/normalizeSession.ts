@@ -2,6 +2,7 @@ import type { EndReason, LogIssue, Session, Turn } from '../../types/session';
 import type { RawRecord, RawSession, RawSessionEnd, RawTurn } from './rawTypes';
 import { readClaudeFlag } from './claudeFlag';
 import { readExpectedAnswer } from './expectedAnswer';
+import { readResolvedFlag } from './resolvedFlag';
 import { resolveUnanswered } from './unanswered';
 
 export interface NormalizeResult {
@@ -59,6 +60,8 @@ export function normalizeSession(fileName: string, records: RawRecord[]): Normal
       if (claude.kind === 'invalid') warn('invalid_claude_flag', t.turn_index);
       const expected = readExpectedAnswer(t);
       if (expected.kind === 'invalid') warn('invalid_expected_answer', t.turn_index);
+      const resolved = readResolvedFlag(t);
+      if (resolved.kind === 'invalid') warn('invalid_resolved_flag', t.turn_index);
       return {
         index: t.turn_index,
         createdAt: toIso(t.created_at),
@@ -69,6 +72,7 @@ export function normalizeSession(fileName: string, records: RawRecord[]): Normal
         unansweredSource: r.source,
         ...(claude.kind === 'value' && { claude: claude.value }),
         ...(expected.kind === 'value' && { expectedAnswer: expected.value }),
+        ...(resolved.kind === 'value' && { resolved: resolved.value }),
       };
     });
 

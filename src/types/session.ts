@@ -49,6 +49,8 @@ export interface Turn {
   claude?: boolean;
   /** ログの expected_answer 属性（エラー解析画面で書き足す、本来返すべき回答）。欠落・null・不正な型は未指定 */
   expectedAnswer?: string;
+  /** ログの resolved 属性（エラー解析画面で「解決済み」とチェックしたもの）。欠落・null・不正な型は未指定 */
+  resolved?: boolean;
 }
 
 /** 詳細表示用のセッション。一覧用 SessionSummary に turn 本文を加えたもの */
@@ -76,7 +78,8 @@ export type IssueCode =
   | 'unsupported_schema_version'
   | 'invalid_unanswered_flag'
   | 'invalid_claude_flag'
-  | 'invalid_expected_answer';
+  | 'invalid_expected_answer'
+  | 'invalid_resolved_flag';
 
 /**
  * 読み込み時の問題。本文（user_text / answer）やフラグの値は持たせない

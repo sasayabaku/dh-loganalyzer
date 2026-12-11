@@ -11,17 +11,20 @@ import {
   collectErrors,
   computeErrorKpis,
   countByPattern,
+  countByResolved,
   matchesErrorFilter,
   matchesErrorQuery,
+  matchesResolvedFilter,
   toCsv,
   type ErrorFilterKey,
   type ErrorKpis,
   type ErrorPatternKey,
+  type ResolvedFilterKey,
 } from '../../lib/errorAnalysis';
 import { toDateKey } from '../../lib/format';
 import { groupItemsByDay } from '../../lib/sessionStats';
 import type { Session } from '../../types/session';
-import type { SaveExpectedAnswer } from './expectedAnswerApi';
+import type { SaveExpectedAnswer, SaveResolved } from './expectedAnswerApi';
 import { PatternPanel } from './PatternPanel';
 import { ErrorQaCard } from './ErrorQaCard';
 import styles from './ErrorAnalysisPage.module.css';
@@ -32,7 +35,16 @@ interface ErrorAnalysisPageProps {
   now?: Date;
   /** 期待する回答の保存（開発サーバのときだけ。未指定なら入力欄を出さない） */
   onSaveExpectedAnswer?: SaveExpectedAnswer;
+  /** 解決済みのチェックの保存（開発サーバのときだけ。未指定ならチェックボックスを出さない） */
+  onSaveResolved?: SaveResolved;
 }
+
+/** 解決状況の絞り込みチップ。パターンの「すべて」と区別するため、全件は「全件」と書く */
+const RESOLVED_FILTERS: ReadonlyArray<{ key: ResolvedFilterKey; label: string }> = [
+  { key: 'all', label: '全件' },
+  { key: 'unresolved', label: '未解決' },
+  { key: 'resolved', label: '解決済み' },
+];
 
 /** 常に表示するパターン（語句パターン + claude: false）。「その他」は該当があるときだけ足す */
 const NAMED_PATTERNS: readonly ErrorPatternKey[] = [...ERROR_PATTERNS.map((p) => p.key), 'claude_false'];
@@ -46,8 +58,9 @@ function rateNote(k: ErrorKpis): string {
 }
 
 /** エラー解析: 全セッションの turn から、回答不可または claude: false の Q&A だけを一覧する */
-export function ErrorAnalysisPage({ sessions, now, onSaveExpectedAnswer }: ErrorAnalysisPageProps) {
+export function ErrorAnalysisPage({ sessions, now, onSaveExpectedAnswer, onSaveResolved }: ErrorAnalysisPageProps) {
   const [filter, setFilter] = useState<ErrorFilterKey>('all');
+  const [resolvedFilter, setResolvedFilter] = useState<ResolvedFilterKey>('all');
   const [query, setQuery] = useState('');
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
 
@@ -61,9 +74,16 @@ export function ErrorAnalysisPage({ sessions, now, onSaveExpectedAnswer }: Error
     [patternCounts],
   );
 
+  // チップの件数は「もう一方の絞り込みと検索を適用した後」の件数（押したときに表示される件数と一致させる）
   const searched = useMemo(() => items.filter((qa) => matchesErrorQuery(qa, query)), [items, query]);
-  const searchedCounts = useMemo(() => countByPattern(searched), [searched]);
-  const visible = useMemo(() => searched.filter((qa) => matchesErrorFilter(qa, filter)), [searched, filter]);
+  const byResolved = useMemo(
+    () => searched.filter((qa) => matchesResolvedFilter(qa, resolvedFilter)),
+    [searched, resolvedFilter],
+  );
+  const byPattern = useMemo(() => searched.filter((qa) => matchesErrorFilter(qa, filter)), [searched, filter]);
+  const patternChipCounts = useMemo(() => countByPattern(byResolved), [byResolved]);
+  const resolvedChipCounts = useMemo(() => countByResolved(byPattern), [byPattern]);
+  const visible = useMemo(() => byResolved.filter((qa) => matchesErrorFilter(qa, filter)), [byResolved, filter]);
   const groups = useMemo(
     () => groupItemsByDay(visible, (qa) => qa.createdAt, now ?? new Date()),
     [visible, now],
@@ -132,7 +152,7 @@ export function ErrorAnalysisPage({ sessions, now, onSaveExpectedAnswer }: Error
           <div className={styles.toolbar}>
             <FilterChip
               label="すべて"
-              count={searched.length}
+              count={byResolved.length}
               pressed={filter === 'all'}
               onClick={() => setFilter('all')}
             />
@@ -140,12 +160,23 @@ export function ErrorAnalysisPage({ sessions, now, onSaveExpectedAnswer }: Error
               <FilterChip
                 key={key}
                 label={PATTERN_LABELS[key]}
-                count={searchedCounts[key]}
+                count={patternChipCounts[key]}
                 pressed={filter === key}
                 onClick={() => setFilter(key)}
               />
             ))}
             <span className={styles.sort}>並び: 新しい順</span>
+          </div>
+          <div role="group" aria-label="解決状況" className={styles.statusBar}>
+            {RESOLVED_FILTERS.map(({ key, label }) => (
+              <FilterChip
+                key={key}
+                label={label}
+                count={resolvedChipCounts[key]}
+                pressed={resolvedFilter === key}
+                onClick={() => setResolvedFilter(key)}
+              />
+            ))}
           </div>
 
           {groups.map((g) => {
@@ -164,7 +195,12 @@ export function ErrorAnalysisPage({ sessions, now, onSaveExpectedAnswer }: Error
                 {open && (
                   <div id={bodyId} className={styles.groupBody}>
                     {g.items.map((qa) => (
-                      <ErrorQaCard key={qa.key} qa={qa} onSaveExpectedAnswer={onSaveExpectedAnswer} />
+                      <ErrorQaCard
+                        key={qa.key}
+                        qa={qa}
+                        onSaveExpectedAnswer={onSaveExpectedAnswer}
+                        onSaveResolved={onSaveResolved}
+                      />
                     ))}
                   </div>
                 )}
