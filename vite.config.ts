@@ -8,6 +8,8 @@ export default defineConfig({
   plugins: [react(), expectedAnswerPlugin()],
   clearScreen: false,
   server: {
+    host: true,
+    allowedHosts: ['.ts.net'],
     port: 1420,
     strictPort: true,
   },
