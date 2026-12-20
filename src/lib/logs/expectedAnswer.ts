@@ -44,7 +44,10 @@ export interface ExpectedAnswerRequest {
   expectedAnswer: string;
 }
 
-/** 保存 API が返すエラーコード。応答にはファイルの中身を含めない */
+/**
+ * 保存 API が返すエラーコード。応答にはファイルの中身を含めない。
+ * turn の属性を書き換える保存 API（expected_answer・resolved）で共通に使う（resolved では empty_value・value_too_long は出ない）
+ */
 export const EXPECTED_ANSWER_ERROR_CODES = [
   'method_not_allowed',
   'unsupported_media_type',
@@ -73,8 +76,14 @@ const ERROR_CODE_SET: ReadonlySet<string> = new Set(EXPECTED_ANSWER_ERROR_CODES)
 export const isExpectedAnswerErrorCode = (v: unknown): v is ExpectedAnswerErrorCode =>
   typeof v === 'string' && ERROR_CODE_SET.has(v);
 
-/** 書き込みの結果。added = キーを追加、replaced = 既存の値を置換、unchanged = 同じ値のため書き込まなかった */
-export type ExpectedAnswerAction = 'added' | 'replaced' | 'unchanged';
+/**
+ * turn の属性の書き込み結果。added = キーを追加、replaced = 既存の値を置換、removed = キーを削除、
+ * unchanged = 同じ値（削除ならキーが元から無い）のため書き込まなかった
+ */
+export type TurnEditAction = 'added' | 'replaced' | 'removed' | 'unchanged';
+
+/** 期待する回答の書き込み結果（値は必ず指定するため removed は無い） */
+export type ExpectedAnswerAction = Exclude<TurnEditAction, 'removed'>;
 
 export type ExpectedAnswerResponse =
   | { ok: true; sessionId: string; turnIndex: number; expectedAnswer: string; action: ExpectedAnswerAction }

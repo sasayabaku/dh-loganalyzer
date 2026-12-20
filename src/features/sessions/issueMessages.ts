@@ -17,4 +17,5 @@ export const ISSUE_MESSAGES: Record<IssueCode, string> = {
   invalid_unanswered_flag: '回答不可フラグの型が不正なため本文から推定しました',
   invalid_claude_flag: 'claude 属性の型が不正なため無視しました',
   invalid_expected_answer: 'expected_answer（期待する回答）が文字列でないため無視しました',
+  invalid_resolved_flag: 'resolved（解決済み）属性の型が不正なため無視しました',
 };

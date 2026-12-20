@@ -16,7 +16,7 @@ export const SAVE_ERROR_MESSAGES: Record<SaveErrorCode, string> = {
   turn_not_found: 'ログファイルに該当するターンが見つかりません',
   turn_ambiguous: '同じターン番号の行が複数あるため保存できません',
   session_id_mismatch: 'ログ内の session_id がファイル名と一致しないため保存できません',
-  duplicate_key: 'ログの行に expected_answer が複数あるため保存できません',
+  duplicate_key: 'ログの行に同じ属性が複数あるため保存できません',
   file_changed: '保存中にログファイルが更新されました。もう一度保存してください',
   verification_failed: '書き換え結果の検証に失敗したため保存を中止しました',
   write_failed: 'ログファイルに書き込めませんでした（開発サーバのログを確認してください）',

@@ -9,6 +9,8 @@ import {
   MAX_BODY_BYTES,
   SelfWriteTracker,
   createExpectedAnswerHandler,
+  createResolvedHandler,
+  createSerializer,
   saveExpectedAnswer,
   type DevRequest,
   type DevResponse,
@@ -276,5 +278,65 @@ describe('SelfWriteTracker', () => {
     expect(tracker.isRecent('C:/work/data/sessions/a.jsonl')).toBe(true);
     now = 4001;
     expect(tracker.isRecent('C:/work/data/sessions/a.jsonl')).toBe(false);
+  });
+});
+
+describe('createResolvedHandler', () => {
+  const logger = { info: vi.fn(), error: vi.fn() };
+  const onWrite = vi.fn();
+
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  // 合成データ。区切りの空白なし・LF（fixture の改行コードに依存しない）
+  const turnLine = (index: number, extra = ''): string =>
+    `{"record_type":"turn","session_id":"${ID}","turn_index":${index},"answer":"a","score":0.0${extra}}`;
+  const TEXT = `${turnLine(1)}\n${turnLine(2)}\n`;
+
+  async function call(body: Record<string, unknown>, handler = createResolvedHandler({ sessionsDir: dir, logger, onWrite })) {
+    const res = fakeResponse();
+    await handler(fakeRequest(JSON.stringify({ sessionId: ID, turnIndex: 1, resolved: true, ...body })), res);
+    return { status: res.statusCode, body: JSON.parse(res.body) as Record<string, unknown> };
+  }
+
+  it('true で resolved: true を追加し、false でキーを削除して元に戻す', async () => {
+    await put(TEXT);
+    expect(await call({})).toEqual({
+      status: 200,
+      body: { ok: true, sessionId: ID, turnIndex: 1, resolved: true, action: 'added' },
+    });
+    expect(await read()).toBe(`${turnLine(1, ',"resolved":true')}\n${turnLine(2)}\n`);
+    expect(onWrite).toHaveBeenCalledTimes(1);
+
+    expect((await call({})).body).toMatchObject({ action: 'unchanged' });
+    expect(onWrite).toHaveBeenCalledTimes(1);
+
+    expect((await call({ resolved: false })).body).toMatchObject({ ok: true, resolved: false, action: 'removed' });
+    expect(await read()).toBe(TEXT);
+  });
+
+  it('resolved が boolean でない・turn が無い場合はファイルを変えない', async () => {
+    await put(TEXT);
+    expect(await call({ resolved: 'true' })).toEqual({ status: 400, body: { ok: false, error: 'invalid_request' } });
+    expect(await call({ turnIndex: 9 })).toEqual({ status: 404, body: { ok: false, error: 'turn_not_found' } });
+    expect(await read()).toBe(TEXT);
+    expect(onWrite).not.toHaveBeenCalled();
+  });
+
+  it('期待する回答のハンドラと直列化を共有すると、同じファイルへの同時保存の両方が残る', async () => {
+    await put(TEXT);
+    const options = { sessionsDir: dir, logger, onWrite };
+    const shared = createSerializer();
+    const resolvedHandler = createResolvedHandler(options, shared);
+    const answerHandler = createExpectedAnswerHandler(options, shared);
+    const res1 = fakeResponse();
+    const res2 = fakeResponse();
+    await Promise.all([
+      resolvedHandler(fakeRequest(JSON.stringify({ sessionId: ID, turnIndex: 1, resolved: true })), res1),
+      answerHandler(fakeRequest(JSON.stringify({ sessionId: ID, turnIndex: 2, expectedAnswer: '期待' })), res2),
+    ]);
+    expect([res1.statusCode, res2.statusCode]).toEqual([200, 200]);
+    expect(await read()).toBe(`${turnLine(1, ',"resolved":true')}\n${turnLine(2, ',"expected_answer":"期待"')}\n`);
   });
 });

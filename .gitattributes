@@ -1,0 +1,2 @@
+# JSONL（ログと fixture）は 1 行 1 レコードのバイト列として扱うため、OS や core.autocrlf に関係なく LF で取り出す
+*.jsonl text eol=lf

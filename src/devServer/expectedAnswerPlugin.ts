@@ -1,7 +1,8 @@
-// 開発サーバ専用の Vite プラグイン: エラー解析画面の「期待する回答」を data/sessions/<session_id>.jsonl の
-// 該当 turn 行に expected_answer として書き込む（POST /api/expected-answer）。
+// 開発サーバ専用の Vite プラグイン: エラー解析画面での入力を data/sessions/<session_id>.jsonl の該当 turn 行に書き込む。
+// - POST /api/expected-answer: 「期待する回答」を expected_answer として書き込む
+// - POST /api/resolved: 「解決済み」のチェックを resolved: true として書き込む（外したらキーを削除）
 // ブラウザからはファイルを書けないため dev サーバ（Node）側で書く。ログの読込（globLogSource）と同じく開発時だけ動く
-// （apply: 'serve'）。本番ビルド・プレビューにはこのエンドポイントは無い。
+// （apply: 'serve'）。本番ビルド・プレビューにはこれらのエンドポイントは無い。
 // Node 側のコード。ブラウザ側（src/features・src/lib など）から import しないこと。
 import { randomUUID } from 'node:crypto';
 import { readFile, realpath, rename, stat, unlink, writeFile } from 'node:fs/promises';
@@ -16,8 +17,16 @@ import {
   type ExpectedAnswerErrorCode,
   type ExpectedAnswerRequest,
   type ExpectedAnswerResponse,
+  type TurnEditAction,
 } from '../lib/logs/expectedAnswer.ts';
-import { setExpectedAnswerInJsonl } from '../lib/logs/expectedAnswerEdit.ts';
+import { setExpectedAnswerInJsonl, setTurnFieldInJsonl, type EditResult } from '../lib/logs/expectedAnswerEdit.ts';
+import {
+  RESOLVED_ENDPOINT,
+  RESOLVED_FIELD,
+  parseResolvedRequest,
+  type ResolvedRequest,
+  type ResolvedResponse,
+} from '../lib/logs/resolvedFlag.ts';
 
 /** 書き込み先（プロジェクトルートからの相対パス）。globLogSource の読込元と同じ */
 export const SESSIONS_DIR = 'data/sessions';
@@ -88,8 +97,8 @@ async function discardTemp(tmp: string): Promise<void> {
   }
 }
 
-export type SaveResult =
-  | { ok: true; action: ExpectedAnswerAction; file: string }
+export type SaveResult<A extends TurnEditAction = ExpectedAnswerAction> =
+  | { ok: true; action: A; file: string }
   | { ok: false; error: ExpectedAnswerErrorCode };
 
 export interface SaveOptions {
@@ -98,18 +107,19 @@ export interface SaveOptions {
 }
 
 /**
- * `<sessionsDir>/<sessionId>.jsonl` の該当 turn 行に expected_answer を書き込む。
- * 書き換えは setExpectedAnswerInJsonl（対象行の値以外は 1 バイトも変えない）。
+ * `<sessionsDir>/<sessionId>.jsonl` を edit で書き換える。
+ * edit は対象行の属性以外を 1 バイトも変えない純関数（setTurnFieldInJsonl 系）。
  * 書き込みは同じフォルダの一時ファイル → rename で行い、途中で失敗しても元ファイルを壊さない。
  * 読んでから置き換えるまでに元ファイルが変わっていたら（ログの追記など）置き換えずに file_changed を返す。
  * 入出力の失敗（権限・ロック等）は例外として投げる。
  */
-export async function saveExpectedAnswer(
+async function saveTurnEdit<A extends TurnEditAction>(
   sessionsDir: string,
-  request: ExpectedAnswerRequest,
-  options: SaveOptions = {},
-): Promise<SaveResult> {
-  const file = await resolveSessionFile(sessionsDir, request.sessionId);
+  sessionId: string,
+  edit: (text: string) => EditResult<A>,
+  options: SaveOptions,
+): Promise<SaveResult<A>> {
+  const file = await resolveSessionFile(sessionsDir, sessionId);
   if (file === null) return { ok: false, error: 'session_not_found' };
 
   const original = await readFile(file);
@@ -122,13 +132,13 @@ export async function saveExpectedAnswer(
     throw e;
   }
 
-  const edit = setExpectedAnswerInJsonl(text, request, request.expectedAnswer);
-  if (!edit.ok) return { ok: false, error: edit.error };
-  if (edit.action === 'unchanged') return { ok: true, action: 'unchanged', file };
+  const edited = edit(text);
+  if (!edited.ok) return { ok: false, error: edited.error };
+  if (edited.action === 'unchanged') return { ok: true, action: edited.action, file };
 
   // *.jsonl に一致しない名前にする（Vite の import.meta.glob の監視対象にしない）
   const tmp = `${file}.${randomUUID()}.tmp`;
-  await writeFile(tmp, new TextEncoder().encode(edit.text), { flag: 'wx' });
+  await writeFile(tmp, new TextEncoder().encode(edited.text), { flag: 'wx' });
   try {
     await options.beforeCommit?.(file);
     if (!bytesEqual(await readFile(file), original)) {
@@ -144,7 +154,35 @@ export async function saveExpectedAnswer(
     }
     throw e;
   }
-  return { ok: true, action: edit.action, file };
+  return { ok: true, action: edited.action, file };
+}
+
+/** 該当 turn 行に expected_answer を書き込む（setExpectedAnswerInJsonl） */
+export function saveExpectedAnswer(
+  sessionsDir: string,
+  request: ExpectedAnswerRequest,
+  options: SaveOptions = {},
+): Promise<SaveResult<ExpectedAnswerAction>> {
+  return saveTurnEdit(
+    sessionsDir,
+    request.sessionId,
+    (text) => setExpectedAnswerInJsonl(text, request, request.expectedAnswer),
+    options,
+  );
+}
+
+/** 該当 turn 行に resolved: true を書き込む。resolved が false ならキーを削除する */
+export function saveResolvedFlag(
+  sessionsDir: string,
+  request: ResolvedRequest,
+  options: SaveOptions = {},
+): Promise<SaveResult<TurnEditAction>> {
+  return saveTurnEdit(
+    sessionsDir,
+    request.sessionId,
+    (text) => setTurnFieldInJsonl(text, request, RESOLVED_FIELD, request.resolved ? true : undefined),
+    options,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -210,7 +248,7 @@ async function readBody(req: DevRequest): Promise<Uint8Array | null> {
   return body;
 }
 
-function send(res: DevResponse, status: number, body: ExpectedAnswerResponse): void {
+function send(res: DevResponse, status: number, body: ExpectedAnswerResponse | ResolvedResponse): void {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
@@ -220,7 +258,7 @@ function send(res: DevResponse, status: number, body: ExpectedAnswerResponse): v
 const fail = (res: DevResponse, error: ExpectedAnswerErrorCode): void => send(res, STATUS[error], { ok: false, error });
 
 /** 同じファイルへの書き込みを直列にする（読み→書きの競合で片方の変更が消えるのを防ぐ） */
-function createSerializer(): <T>(key: string, task: () => Promise<T>) => Promise<T> {
+export function createSerializer(): <T>(key: string, task: () => Promise<T>) => Promise<T> {
   const tails = new Map<string, Promise<void>>();
   return (key, task) => {
     const run = (tails.get(key) ?? Promise.resolve()).then(task);
@@ -236,10 +274,28 @@ function createSerializer(): <T>(key: string, task: () => Promise<T>) => Promise
   };
 }
 
-/** POST /api/expected-answer のハンドラ。応答・ログにファイルの中身や入力値は含めない */
-export function createExpectedAnswerHandler(options: HandlerOptions): (req: DevRequest, res: DevResponse) => Promise<void> {
-  const serialize = createSerializer();
+/** turn の属性を書き換える保存 API の、エンドポイントごとに違う部分 */
+interface TurnEditEndpoint<R extends { sessionId: string; turnIndex: number }, A extends TurnEditAction> {
+  /** ログの見出し */
+  tag: string;
+  /** JSON.parse 済みの本文を検証する */
+  parse: (body: unknown) => { ok: true; request: R } | { ok: false; error: ExpectedAnswerErrorCode };
+  save: (sessionsDir: string, request: R, options: SaveOptions) => Promise<SaveResult<A>>;
+  /** 成功時の応答本文 */
+  respond: (request: R, action: A) => ExpectedAnswerResponse | ResolvedResponse;
+}
 
+type Handler = (req: DevRequest, res: DevResponse) => Promise<void>;
+
+/**
+ * POST で JSON を受け取り、turn の属性を書き換えるハンドラを作る。応答・ログにファイルの中身や入力値は含めない。
+ * serialize を共有したハンドラ同士は、同じファイルへの書き込みが直列になる。
+ */
+function createTurnEditHandler<R extends { sessionId: string; turnIndex: number }, A extends TurnEditAction>(
+  options: HandlerOptions,
+  endpoint: TurnEditEndpoint<R, A>,
+  serialize = createSerializer(),
+): Handler {
   return async (req, res) => {
     if (req.method !== 'POST') {
       res.setHeader('Allow', 'POST');
@@ -262,33 +318,63 @@ export function createExpectedAnswerHandler(options: HandlerOptions): (req: DevR
       if (e instanceof SyntaxError || e instanceof TypeError) return fail(res, 'invalid_request');
       throw e;
     }
-    const parsed = parseExpectedAnswerRequest(body);
+    const parsed = endpoint.parse(body);
     if (!parsed.ok) return fail(res, parsed.error);
     const { request } = parsed;
 
-    let result: SaveResult;
+    let result: SaveResult<A>;
     try {
       result = await serialize(request.sessionId, () =>
-        saveExpectedAnswer(options.sessionsDir, request, { beforeCommit: options.onWrite }),
+        endpoint.save(options.sessionsDir, request, { beforeCommit: options.onWrite }),
       );
     } catch (e) {
       // 入出力の失敗（権限・ロック等）。エラーの内容（パス・コード）だけを記録し、500 を返す
       options.logger.error(
-        `[expected-answer] ${request.sessionId} turn ${request.turnIndex} の書き込みに失敗しました: ${e instanceof Error ? e.message : String(e)}`,
+        `[${endpoint.tag}] ${request.sessionId} turn ${request.turnIndex} の書き込みに失敗しました: ${e instanceof Error ? e.message : String(e)}`,
       );
       return fail(res, 'write_failed');
     }
     if (!result.ok) return fail(res, result.error);
 
-    options.logger.info(`[expected-answer] ${request.sessionId} turn ${request.turnIndex}: ${result.action}`);
-    return send(res, 200, {
-      ok: true,
-      sessionId: request.sessionId,
-      turnIndex: request.turnIndex,
-      expectedAnswer: request.expectedAnswer,
-      action: result.action,
-    });
+    options.logger.info(`[${endpoint.tag}] ${request.sessionId} turn ${request.turnIndex}: ${result.action}`);
+    return send(res, 200, endpoint.respond(request, result.action));
   };
+}
+
+const EXPECTED_ANSWER: TurnEditEndpoint<ExpectedAnswerRequest, ExpectedAnswerAction> = {
+  tag: 'expected-answer',
+  parse: parseExpectedAnswerRequest,
+  save: saveExpectedAnswer,
+  respond: (request, action) => ({
+    ok: true,
+    sessionId: request.sessionId,
+    turnIndex: request.turnIndex,
+    expectedAnswer: request.expectedAnswer,
+    action,
+  }),
+};
+
+const RESOLVED: TurnEditEndpoint<ResolvedRequest, TurnEditAction> = {
+  tag: 'resolved',
+  parse: parseResolvedRequest,
+  save: saveResolvedFlag,
+  respond: (request, action) => ({
+    ok: true,
+    sessionId: request.sessionId,
+    turnIndex: request.turnIndex,
+    resolved: request.resolved,
+    action,
+  }),
+};
+
+/** POST /api/expected-answer のハンドラ。serialize は同じファイルを書く他のハンドラと共有する */
+export function createExpectedAnswerHandler(options: HandlerOptions, serialize = createSerializer()): Handler {
+  return createTurnEditHandler(options, EXPECTED_ANSWER, serialize);
+}
+
+/** POST /api/resolved のハンドラ。serialize は同じファイルを書く他のハンドラと共有する */
+export function createResolvedHandler(options: HandlerOptions, serialize = createSerializer()): Handler {
+  return createTurnEditHandler(options, RESOLVED, serialize);
 }
 
 // ---------------------------------------------------------------------------
@@ -346,7 +432,7 @@ export function expectedAnswerPlugin(): Plugin {
     apply: 'serve',
     configureServer(server) {
       const sessionsDir = resolve(server.config.root, SESSIONS_DIR);
-      const handle = createExpectedAnswerHandler({
+      const options: HandlerOptions = {
         sessionsDir,
         logger: server.config.logger,
         onWrite: (file) => {
@@ -354,10 +440,18 @@ export function expectedAnswerPlugin(): Plugin {
           selfWrites.mark(file);
           selfWrites.mark(resolve(sessionsDir, basename(file)));
         },
-      });
-      server.middlewares.use(EXPECTED_ANSWER_ENDPOINT, (req, res, next) => {
-        handle(req, res).catch(next);
-      });
+      };
+      // 2 つのエンドポイントは同じファイルを書くため、書き込みの直列化を共有する
+      const serialize = createSerializer();
+      const routes: Array<[string, Handler]> = [
+        [EXPECTED_ANSWER_ENDPOINT, createExpectedAnswerHandler(options, serialize)],
+        [RESOLVED_ENDPOINT, createResolvedHandler(options, serialize)],
+      ];
+      for (const [path, handle] of routes) {
+        server.middlewares.use(path, (req, res, next) => {
+          handle(req, res).catch(next);
+        });
+      }
     },
     hotUpdate: {
       // import.meta.glob の監視（ファイル追加・削除で読込側を更新する）より後に動かし、まとめて抑止する

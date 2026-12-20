@@ -84,6 +84,8 @@ export interface ErrorQa {
   patterns: ErrorPatternKey[];
   /** ログの expected_answer（本来返すべき回答）。未入力なら未指定 */
   expectedAnswer?: string;
+  /** ログの resolved 属性が true か（エラー解析画面で解決済みとチェックしたもの） */
+  resolved: boolean;
 }
 
 /** 全セッションからエラーの turn だけを取り出す。新しい順（同時刻はセッションID・turn_index の降順） */
@@ -106,6 +108,7 @@ export function collectErrors(sessions: readonly Session[]): ErrorQa[] {
         estimated: t.unanswered && t.unansweredSource === 'inferred' && !claudeFalse,
         patterns: classifyQa(t.answer, claudeFalse),
         ...(t.expectedAnswer !== undefined && { expectedAnswer: t.expectedAnswer }),
+        resolved: t.resolved === true,
       });
     }
   }
@@ -125,6 +128,20 @@ export type ErrorFilterKey = 'all' | ErrorPatternKey;
 
 export function matchesErrorFilter(qa: ErrorQa, key: ErrorFilterKey): boolean {
   return key === 'all' || qa.patterns.includes(key);
+}
+
+/** 解決状況の絞り込み。all = すべて、unresolved = 未解決のみ、resolved = 解決済みのみ */
+export type ResolvedFilterKey = 'all' | 'unresolved' | 'resolved';
+
+export function matchesResolvedFilter(qa: ErrorQa, key: ResolvedFilterKey): boolean {
+  if (key === 'all') return true;
+  return key === 'resolved' ? qa.resolved : !qa.resolved;
+}
+
+/** 解決状況ごとの件数 */
+export function countByResolved(items: readonly ErrorQa[]): Record<ResolvedFilterKey, number> {
+  const resolved = items.filter((qa) => qa.resolved).length;
+  return { all: items.length, unresolved: items.length - resolved, resolved };
 }
 
 /** 質問・回答本文とセッションIDの部分一致（大文字小文字を区別しない） */
